@@ -1,0 +1,569 @@
+#include "Sensors.h"
+#include "Actuators.h"
+#include "Storage.h"
+#include "Diagnostics.h"
+#include "EventManager.h"
+#include "AtalaiaModel.h"
+#include <math.h>
+#include <time.h>
+
+static DHT dht11Driver(PIN_DHT, DHT11);
+static DHT dht22Driver(PIN_DHT, DHT22);
+static uint8_t activeDhtModel = DHT_SENSOR_TYPE;
+
+static float lastValidTemp = 25.0f;
+static float lastValidHum  = 60.0f;
+static bool  hasValidDht   = false;
+static unsigned long lastDhtReadMs = 0;
+static uint8_t consecutiveDhtFails = 0;
+static uint8_t dhtHealthState = SENSOR_WARMING;
+
+// Estado binário do SW-520D (D2): leitura inicial, debounce e janela de alarme de 5s em qualquer mudança
+static bool          lastStableTiltLogic   = false;
+static bool          candidateTiltLogic    = false;
+static unsigned long candidateSinceMs    = 0;
+static bool          tiltWindowActive      = false;
+static unsigned long tiltWindowEndMs       = 0;
+static unsigned long tiltActiveStartMs   = 0;
+static unsigned long tiltLastChangeMs    = 0;
+static uint32_t      tiltEventCount      = 0;
+static uint32_t      tiltRepeatedCount   = 0;
+static uint32_t      tiltAccumSec        = 0;
+static uint32_t      tiltLastDurSec      = 0;
+
+struct TempSamplePoint {
+  float    temp;
+  uint32_t uptimeSec;
+};
+static TempSamplePoint tempHistory[THERMAL_WINDOW_SAMPLES];
+static int tempHistoryCount = 0;
+
+static float   mqBaselineRatio     = 1.0f;
+static bool    mqBaselineInitialized = false;
+static uint8_t thermalPersistCnt   = 0;
+static uint8_t gasPersistCnt       = 0;
+static bool    gasAlarmLatched     = false;
+static bool    thermAlarmLatched   = false;
+
+static void recoverDhtBus1Wire() {
+  pinMode(PIN_DHT, OUTPUT);
+  digitalWrite(PIN_DHT, HIGH);
+  delayMicroseconds(200);
+  pinMode(PIN_DHT, INPUT_PULLUP);
+}
+
+static bool tryReadDhtModel(uint8_t model, float& outT, float& outH) {
+  DHT* drv = (model == DHT22) ? &dht22Driver : &dht11Driver;
+  float h = drv->readHumidity(true);
+  float t = drv->readTemperature(false, false);
+
+  if (isnan(t) || isnan(h)) return false;
+
+  if (model == DHT11) {
+    if (t < 0.0f || t > 55.0f || h < 15.0f || h > 95.0f) return false;
+  } else {
+    if (t < -40.0f || t > 85.0f || h < 0.0f || h > 100.0f) return false;
+  }
+
+  outT = t;
+  outH = h;
+  return true;
+}
+
+const char* getDhtTypeLabel() {
+  return (activeDhtModel == DHT22) ? "DHT22" : "DHT11";
+}
+
+uint8_t getActiveDhtModel() {
+  return activeDhtModel;
+}
+
+bool setDhtModelConfig(uint8_t model, bool lockModel) {
+  if (model != 11 && model != 22 && model != DHT11 && model != DHT22) return false;
+  uint8_t norm = (model == 22 || model == DHT22) ? DHT22 : DHT11;
+  activeDhtModel      = norm;
+  sysCfg.dhtModel     = (norm == DHT22) ? 22 : 11;
+  sysCfg.dhtLocked    = lockModel;
+  consecutiveDhtFails = 0;
+  recoverDhtBus1Wire();
+  if (norm == DHT22) dht22Driver.begin();
+  else dht11Driver.begin();
+  saveSystemConfig();
+  logSystemEvent(EVT_SENSOR, 0,
+                 String("DHT (D4) configurado para ") + getDhtTypeLabel() + (lockModel ? " [FIXO]" : " [AUTO]"),
+                 "DHT");
+  return true;
+}
+
+void initSensors() {
+  pinMode(PIN_DHT, INPUT_PULLUP);
+  pinMode(PIN_TILT_SW, INPUT_PULLUP);
+
+  analogReadResolution(12);
+  analogSetPinAttenuation(PIN_MQ135_AO, ADC_11db);
+  pinMode(PIN_MQ135_AO, INPUT);
+
+  activeDhtModel = (sysCfg.dhtModel == 11 || sysCfg.dhtModel == DHT11) ? DHT11 : DHT22;
+  dht11Driver.begin();
+  dht22Driver.begin();
+
+  int rawPin = digitalRead(PIN_TILT_SW);
+  lastStableTiltLogic = (rawPin == LOW);
+  candidateTiltLogic  = lastStableTiltLogic;
+  candidateSinceMs    = millis();
+  tiltWindowActive    = false;
+  tiltWindowEndMs     = 0;
+
+  memset(&currentData, 0, sizeof(SensorData));
+  currentData.session_id       = currentSessionId;
+  currentData.temperature      = lastValidTemp;
+  currentData.humidity         = lastValidHum;
+  currentData.heat_index       = calculateHeatIndex(lastValidTemp, lastValidHum);
+  currentData.dew_point        = calculateDewPoint(lastValidTemp, lastValidHum);
+  currentData.tilt_state       = 0;
+  currentData.dht_state        = SENSOR_WARMING;
+  currentData.mq_state         = SENSOR_WARMING;
+  currentData.data_quality     = DATA_SUSPECT;
+  currentData.risk_level       = RISK_NORMAL;
+  currentData.classifier_state = CLS_AMBIENTE_ESTAVEL;
+
+  logSystemEvent(EVT_SENSOR, 0,
+                 String("Sensores inicializados: DHT=") + getDhtTypeLabel() +
+                 " (D4), MQ135_AO=D34, SW520D=D2 (pino inicial=" +
+                 String(rawPin == LOW ? "LOW" : "HIGH") + ").",
+                 "SENSORS");
+}
+
+static bool readDhtNonBlockingSafe(float& outT, float& outH) {
+  unsigned long now = millis();
+  if (now - lastDhtReadMs < DHT_MIN_READ_INTERVAL_MS && hasValidDht) {
+    outT = lastValidTemp;
+    outH = lastValidHum;
+    return true;
+  }
+  lastDhtReadMs = now;
+
+  float t = NAN, h = NAN;
+  bool ok = false;
+
+  uint8_t primary   = activeDhtModel;
+  uint8_t secondary = (primary == DHT22) ? DHT11 : DHT22;
+
+  for (uint8_t i = 0; i < DHT_MAX_RETRIES; i++) {
+    if (tryReadDhtModel(primary, t, h)) {
+      ok = true;
+      break;
+    }
+    if (i == 1) recoverDhtBus1Wire();
+  }
+
+  if (!ok && !sysCfg.dhtLocked) {
+    recoverDhtBus1Wire();
+    if (secondary == DHT22) dht22Driver.begin();
+    else dht11Driver.begin();
+    for (uint8_t i = 0; i < 2; i++) {
+      if (tryReadDhtModel(secondary, t, h)) {
+        activeDhtModel  = secondary;
+        sysCfg.dhtModel = (secondary == DHT22) ? 22 : 11;
+        ok = true;
+        logSystemEvent(EVT_SENSOR, 1,
+                       String("Auto-deteccao DHT D4 alterou modelo para ") + getDhtTypeLabel(),
+                       "DHT");
+        break;
+      }
+    }
+  }
+
+  if (ok) {
+    if (hasValidDht && consecutiveDhtFails < 2) {
+      if (fabs(t - lastValidTemp) > 15.0f || fabs(h - lastValidHum) > 40.0f) {
+        consecutiveDhtFails++;
+        diagDhtErrors++;
+        dhtHealthState = SENSOR_DEGRADED;
+        outT = lastValidTemp;
+        outH = lastValidHum;
+        return false;
+      }
+    }
+
+    lastValidTemp = t;
+    lastValidHum  = h;
+    hasValidDht   = true;
+    consecutiveDhtFails = 0;
+    dhtHealthState = SENSOR_OK;
+    stopSensorFailAlarm();
+    outT = t;
+    outH = h;
+    return true;
+  }
+
+  consecutiveDhtFails++;
+  diagDhtErrors++;
+  if (consecutiveDhtFails >= 4) {
+    dhtHealthState = SENSOR_FAIL;
+    startSensorFailAlarm();
+    logSystemEvent(EVT_SENSOR, 2, "Falha persistente na leitura do sensor DHT22 (D4).", "DHT");
+  } else {
+    dhtHealthState = SENSOR_DEGRADED;
+  }
+
+  outT = lastValidTemp;
+  outH = lastValidHum;
+  return false;
+}
+
+Mq135Reading readMq135Detailed(float tempC, float humPct) {
+  Mq135Reading r;
+  memset(&r, 0, sizeof(Mq135Reading));
+
+  const int N = 12;
+  int vals[N];
+  for (int i = 0; i < N; i++) {
+    vals[i] = analogRead(PIN_MQ135_AO);
+  }
+  for (int i = 0; i < N - 1; i++) {
+    for (int j = i + 1; j < N; j++) {
+      if (vals[j] < vals[i]) {
+        int tmp = vals[i];
+        vals[i] = vals[j];
+        vals[j] = tmp;
+      }
+    }
+  }
+  long sum = 0;
+  for (int i = 2; i < N - 2; i++) sum += vals[i];
+  r.rawAdc = (int32_t)(sum / (N - 4));
+
+  float vPin = ((float)constrain(r.rawAdc, 0, 4095) / MQ135_ADC_MAX) * MQ135_ADC_VREF;
+  r.voltagePin = constrain(vPin, 0.0f, MQ135_ADC_VREF);
+
+  float vSens = r.voltagePin * MQ135_VOLTAGE_DIVIDER_RATIO;
+  if (vSens < 0.05f) vSens = 0.05f;
+  if (vSens >= MQ135_VCC_SENSOR) vSens = MQ135_VCC_SENSOR - 0.05f;
+  r.voltageSensor = vSens;
+
+  r.rsKohm = ((MQ135_VCC_SENSOR - vSens) / vSens) * MQ135_RL_KOHM;
+
+  float envCorr = 1.0f - 0.0045f * (tempC - 20.0f) - 0.0020f * (humPct - 65.0f);
+  envCorr = constrain(envCorr, 0.55f, 1.45f);
+  float rsCorr = r.rsKohm / envCorr;
+
+  float r0 = (sysCfg.mq135R0Kohm > 0.1f) ? sysCfg.mq135R0Kohm : MQ135_RO_DEFAULT_KOHM;
+  r.rsR0Ratio  = rsCorr / r0;
+  r.calibrated = sysCfg.mq135Calibrated;
+  r.warmedUp   = (millis() >= sysCfg.warmupDurationMs);
+
+  float estPpm = 116.602f * pow(constrain(r.rsR0Ratio, 0.08f, 10.0f), -2.769f);
+  r.ppmEstimate = constrain(estPpm, GAS_PPM_MIN_ALLOWED, GAS_PPM_MAX_ALLOWED);
+
+  if (r.rawAdc <= 5 || r.rawAdc >= 4090) {
+    r.healthState = SENSOR_FAIL;
+  } else if (!r.warmedUp) {
+    r.healthState = SENSOR_WARMING;
+  } else {
+    r.healthState = SENSOR_OK;
+  }
+
+  return r;
+}
+
+bool calibrateMq135CleanAir(float knownCleanAirRatio) {
+  Mq135Reading r = readMq135Detailed(lastValidTemp, lastValidHum);
+  if (r.rawAdc <= 10 || r.rawAdc >= 4085 || r.rsKohm <= 0.1f) return false;
+  float ratio = (knownCleanAirRatio > 0.1f) ? knownCleanAirRatio : 1.0f;
+  sysCfg.mq135R0Kohm     = r.rsKohm / ratio;
+  sysCfg.mq135Calibrated = true;
+  saveSystemConfig();
+  logSystemEvent(EVT_SENSOR, 0,
+                 "MQ-135 calibrado: R0=" + String(sysCfg.mq135R0Kohm, 2) + " kOhm.",
+                 "MQ135");
+  return true;
+}
+
+float getMq135BaselineRatio() {
+  return mqBaselineRatio;
+}
+
+void updateFastTiltMonitorNonBlocking() {
+  unsigned long now = millis();
+  int pinVal = digitalRead(PIN_TILT_SW);
+  bool curLogic = (pinVal == LOW);
+
+  if (curLogic != candidateTiltLogic) {
+    candidateTiltLogic = curLogic;
+    candidateSinceMs   = now;
+  } else if ((now - candidateSinceMs) >= sysCfg.tiltDebounceMs && curLogic != lastStableTiltLogic) {
+    bool prevLogic = lastStableTiltLogic;
+    lastStableTiltLogic = curLogic;
+
+    bool restartedDuringActive = tiltWindowActive;
+    bool isRepeated = (tiltLastChangeMs > 0 && (now - tiltLastChangeMs) <= 15000UL);
+
+    tiltEventCount++;
+    if (isRepeated) tiltRepeatedCount++;
+    tiltLastChangeMs = now;
+
+    String prevLabel = prevLogic ? "LOW(1)" : "HIGH(0)";
+    String nextLabel = curLogic  ? "LOW(1)" : "HIGH(0)";
+
+    if (sysCfg.tiltAlarmArmed) {
+      if (!tiltWindowActive) {
+        tiltActiveStartMs = now;
+      }
+      tiltWindowActive = true;
+      tiltWindowEndMs  = now + TILT_ALARM_DURATION_MS;
+      currentData.tilt_state = 1;
+
+      String desc = "Mudanca de inclinacao SW-520D (D2) (" + prevLabel + " -> " + nextLabel + ")" +
+                    (restartedDuringActive ? " [ALARME 5s REINICIADO]" : " [ALARME 5s INICIADO]") +
+                    (isRepeated ? " [REPETIDO]" : "") + ".";
+
+      recordMotionStart(now / 1000UL, isRepeated);
+      logSystemEvent(EVT_MOTION, 2, desc, "SW520D", prevLabel, nextLabel);
+      startTiltAlarm((TiltAlarmPattern)sysCfg.tiltAlarmPattern);
+    } else {
+      String desc = "Mudanca de inclinacao SW-520D (D2) (" + prevLabel + " -> " + nextLabel + ") [ALARME DESATIVADO].";
+      logSystemEvent(EVT_MOTION, 0, desc, "SW520D", prevLabel, nextLabel);
+    }
+  }
+
+  if (tiltWindowActive && ((long)(now - tiltWindowEndMs) >= 0 || !sysCfg.tiltAlarmArmed)) {
+    uint32_t durSec = (now >= tiltActiveStartMs) ? (uint32_t)((now - tiltActiveStartMs) / 1000UL) : 5U;
+    if (durSec == 0) durSec = 5U;
+
+    tiltWindowActive = false;
+    tiltLastDurSec   = durSec;
+    tiltAccumSec    += durSec;
+    currentData.tilt_state = 0;
+
+    stopTiltAlarm();
+    recordMotionEnd(now / 1000UL, durSec);
+    logSystemEvent(EVT_MOTION, 0,
+                   "Alarme de inclinacao SW-520D (D2) encerrado apos janela de 5s.",
+                   "SW520D");
+  }
+}
+
+TiltMonitorState getTiltMonitorState() {
+  unsigned long now = millis();
+  TiltMonitorState st;
+  st.active                 = tiltWindowActive && sysCfg.tiltAlarmArmed;
+  st.rawLogicState          = lastStableTiltLogic;
+  st.eventCount             = tiltEventCount;
+  st.repeatedEventCount     = tiltRepeatedCount;
+  st.accumulatedDurationSec = tiltAccumSec + (tiltWindowActive ? (uint32_t)((now - tiltActiveStartMs) / 1000UL) : 0U);
+  st.currentEventStartUptime= tiltWindowActive ? (uint32_t)(tiltActiveStartMs / 1000UL) : 0U;
+  st.lastEventDurationSec   = tiltLastDurSec;
+  st.stateChangeMs          = tiltLastChangeMs;
+  st.alarmWindowActive      = tiltWindowActive && sysCfg.tiltAlarmArmed;
+  st.alarmRemainingMs       = (tiltWindowActive && sysCfg.tiltAlarmArmed && (long)(tiltWindowEndMs - now) > 0)
+                              ? (uint32_t)(tiltWindowEndMs - now) : 0U;
+  return st;
+}
+
+void setTiltAlarmPattern(TiltAlarmPattern pattern) {
+  sysCfg.tiltAlarmPattern = (uint8_t)pattern;
+  saveSystemConfig();
+  if (tiltWindowActive && sysCfg.tiltAlarmArmed) {
+    startTiltAlarm(pattern);
+  }
+  logSystemEvent(EVT_ALARM, 0,
+                 String("Padrao de alarme de inclinacao SW-520D definido para: ") +
+                 (pattern == TILT_PAT_COUNTDOWN ? "CONTAGEM_REGRESSIVA" : "AMBULANCIA"),
+                 "SW520D");
+}
+
+void setTiltAlarmArmed(bool armed) {
+  sysCfg.tiltAlarmArmed = armed;
+  if (!armed) {
+    tiltWindowActive = false;
+    currentData.tilt_state = 0;
+    stopTiltAlarm();
+  } else if (armed && tiltWindowActive) {
+    startTiltAlarm((TiltAlarmPattern)sysCfg.tiltAlarmPattern);
+  }
+  saveSystemConfig();
+  logSystemEvent(EVT_ALARM, 1,
+                 armed ? "Alarme de inclinacao SW-520D ATIVADO." : "Alarme de inclinacao SW-520D DESATIVADO.",
+                 "SW520D");
+}
+
+void resetTiltCounters() {
+  tiltEventCount    = 0;
+  tiltRepeatedCount = 0;
+  tiltAccumSec      = 0;
+  tiltLastDurSec    = 0;
+  logSystemEvent(EVT_MOTION, 0, "Contadores de inclinacao do SW-520D zerados.", "SW520D");
+}
+
+float calculateDewPoint(float tempC, float humPct) {
+  float h = constrain(humPct, 1.0f, 100.0f);
+  const float a = 17.625f;
+  const float b = 243.04f;
+  float alpha = log(h / 100.0f) + ((a * tempC) / (b + tempC));
+  return (b * alpha) / (a - alpha);
+}
+
+float calculateHeatIndex(float tempC, float humPct) {
+  if (tempC < 26.7f || humPct < 40.0f) return tempC;
+  float tf = tempC * 1.8f + 32.0f;
+  float rh = humPct;
+  float hiF = -42.379f + 2.04901523f * tf + 10.14333127f * rh
+              - 0.22475541f * tf * rh - 0.00683783f * tf * tf
+              - 0.05481717f * rh * rh + 0.00122874f * tf * tf * rh
+              + 0.00085282f * tf * rh * rh - 0.00000199f * tf * tf * rh * rh;
+  return (hiF - 32.0f) / 1.8f;
+}
+
+float calculateThermalComfortIndex(float tempC, float humPct) {
+  return tempC - (0.55f - 0.0055f * humPct) * (tempC - 14.5f);
+}
+
+static float updateThermalRate(float tempC, uint32_t upSec) {
+  if (tempHistoryCount < THERMAL_WINDOW_SAMPLES) {
+    tempHistory[tempHistoryCount++] = {tempC, upSec};
+  } else {
+    for (int i = 0; i < THERMAL_WINDOW_SAMPLES - 1; i++) {
+      tempHistory[i] = tempHistory[i + 1];
+    }
+    tempHistory[THERMAL_WINDOW_SAMPLES - 1] = {tempC, upSec};
+  }
+  if (tempHistoryCount < 3) return 0.0f;
+  uint32_t dt = tempHistory[tempHistoryCount - 1].uptimeSec - tempHistory[0].uptimeSec;
+  if (dt < 10) return 0.0f;
+  return ((tempHistory[tempHistoryCount - 1].temp - tempHistory[0].temp) / (float)dt) * 60.0f;
+}
+
+void executePeriodicSampling10s() {
+  unsigned long now = millis();
+  uint32_t upSec = now / 1000UL;
+
+  triggerBlueSamplePulse(150);
+  triggerCollectionBeepNonBlocking();
+
+  float t = lastValidTemp;
+  float h = lastValidHum;
+  bool dhtOk = readDhtNonBlockingSafe(t, h);
+
+  Mq135Reading mq = readMq135Detailed(t, h);
+
+  if (mq.warmedUp && mq.healthState == SENSOR_OK) {
+    if (!mqBaselineInitialized) {
+      mqBaselineRatio     = mq.rsR0Ratio;
+      mqBaselineInitialized = true;
+    } else {
+      if (currentData.risk_level == RISK_NORMAL) {
+        mqBaselineRatio = (0.05f * mq.rsR0Ratio) + (0.95f * mqBaselineRatio);
+      }
+    }
+  }
+
+  float dtRate = updateThermalRate(t, upSec);
+
+  if (t >= sysCfg.tempAlertC || fabs(dtRate) >= sysCfg.thermalRateTrigger) {
+    if (thermalPersistCnt < 250) thermalPersistCnt++;
+  } else {
+    thermalPersistCnt = 0;
+  }
+
+  if (mq.warmedUp && (mq.rsR0Ratio <= sysCfg.gasAlertRatio || mq.ppmEstimate >= sysCfg.gasAlertThresholdPpm * 0.75f)) {
+    if (gasPersistCnt < 250) gasPersistCnt++;
+  } else {
+    gasPersistCnt = 0;
+  }
+
+  bool activeTiltAlarm = (tiltWindowActive && sysCfg.tiltAlarmArmed);
+
+  AtalaiaModel::ClassifierInput cIn;
+  cIn.temperature         = t;
+  cIn.humidity            = h;
+  cIn.dewPoint            = calculateDewPoint(t, h);
+  cIn.dtRatePerMin        = dtRate;
+  cIn.mqRatio             = mq.rsR0Ratio;
+  cIn.mqPpmEst            = mq.ppmEstimate;
+  cIn.mqBaselineRatio     = mqBaselineRatio;
+  cIn.mqWarmupComplete    = mq.warmedUp;
+  cIn.tiltActive          = activeTiltAlarm;
+  cIn.dhtHealth           = dhtHealthState;
+  cIn.mqHealth            = mq.healthState;
+  cIn.thermalPersistCount = thermalPersistCnt;
+  cIn.gasPersistCount     = gasPersistCnt;
+
+  AtalaiaModel::ClassifierOutput cOut = AtalaiaModel::evaluate(cIn);
+
+  if (mq.warmedUp && mq.ppmEstimate >= sysCfg.gasAlertThresholdPpm) {
+    gasAlarmLatched = true;
+  } else if (mq.ppmEstimate < (sysCfg.gasAlertThresholdPpm - sysCfg.gasHysteresisPpm)) {
+    gasAlarmLatched = false;
+  }
+
+  if (t >= sysCfg.tempCriticalC) {
+    thermAlarmLatched = true;
+  } else if (t < (sysCfg.tempCriticalC - sysCfg.tempHysteresisC)) {
+    thermAlarmLatched = false;
+  }
+
+  if (gasAlarmLatched) {
+    startGasAlarm();
+    cOut.risk = RISK_CRITICO;
+  } else {
+    stopGasAlarm();
+  }
+
+  if (thermAlarmLatched) {
+    startThermalAlarm();
+    cOut.risk = RISK_CRITICO;
+  } else {
+    stopThermalAlarm();
+  }
+
+  SystemHealth sysH = getSystemHealth();
+  time_t nowEpoch = 0;
+  uint32_t unixTs = 0;
+  if (ntpSynced) {
+    time(&nowEpoch);
+    if (nowEpoch > 1700000000) unixTs = (uint32_t)nowEpoch;
+  }
+
+  uint8_t connFlags = 0;
+  if (WiFi.status() == WL_CONNECTED) connFlags |= (1 << 0);
+  if ((WiFi.getMode() & WIFI_AP) != 0) connFlags |= (1 << 1);
+  if (ntpSynced) connFlags |= (1 << 2);
+  if (sysCfg.mq135Calibrated) connFlags |= (1 << 3);
+
+  SensorData s;
+  memset(&s, 0, sizeof(SensorData));
+  s.unix_timestamp   = unixTs;
+  s.uptime_sec       = upSec;
+  s.temperature      = t;
+  s.humidity         = h;
+  s.heat_index       = calculateHeatIndex(t, h);
+  s.dew_point        = cIn.dewPoint;
+  s.temp_rate_minute = dtRate;
+  s.mq135_raw        = mq.rawAdc;
+  s.mq135_voltage    = mq.voltagePin;
+  s.mq135_rs_kohm    = mq.rsKohm;
+  s.mq135_ratio      = mq.rsR0Ratio;
+  s.mq135_ppm_est    = mq.ppmEstimate;
+  s.cpu_temp         = sysH.cpuTemperature;
+  s.free_heap        = sysH.freeHeap;
+  s.wifi_rssi        = sysH.wifiRssi;
+  s.dht_state        = dhtHealthState;
+  s.mq_state         = mq.healthState;
+  s.tilt_state       = activeTiltAlarm ? 1 : 0;
+  s.risk_level       = (uint8_t)cOut.risk;
+  s.classifier_state = (uint8_t)cOut.state;
+  s.conn_flags       = connFlags;
+  s.actuators_mask   = getActuatorsStateMask();
+
+  if (dhtOk && mq.healthState != SENSOR_FAIL) {
+    s.data_quality = DATA_VALID;
+  } else if (dhtHealthState == SENSOR_FAIL) {
+    s.data_quality = DATA_INVALID;
+  } else {
+    s.data_quality = DATA_SUSPECT;
+  }
+
+  currentData = s;
+  appendSampleToStorage(s);
+}

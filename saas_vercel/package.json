@@ -1,0 +1,9 @@
+{
+  "name": "atalaia3-saas",
+  "version": "6.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@vercel/postgres": "^0.10.0"
+  }
+}

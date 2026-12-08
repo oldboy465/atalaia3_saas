@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <title>ATALAIA 3 — V5.0 ADVANCED</title>
+  <link rel="stylesheet" href="/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-title">ATALAIA 3</div>
+        <div class="brand-sub">V5.0 ADVANCED • 10s • 12h</div>
+      </div>
+      <nav class="nav-list" id="navList">
+        <button class="nav-btn active" data-page="dashboard">1. Dashboard</button>
+        <button class="nav-btn" data-page="climate">2. Clima</button>
+        <button class="nav-btn" data-page="air">3. Qualidade do Ar</button>
+        <button class="nav-btn" data-page="stats">4. Estatísticas</button>
+        <button class="nav-btn" data-page="timeseries">5. Séries Temporais</button>
+        <button class="nav-btn" data-page="events">6. Eventos</button>
+        <button class="nav-btn" data-page="alarms">7. Alarmes</button>
+        <button class="nav-btn" data-page="leds">8. Controle de LEDs</button>
+        <button class="nav-btn" data-page="audio">9. Controle de Áudio</button>
+        <button class="nav-btn" data-page="health">10. Saúde do ESP32</button>
+        <button class="nav-btn" data-page="network">11. Conectividade</button>
+        <button class="nav-btn" data-page="location">12. Localização</button>
+        <button class="nav-btn" data-page="database">13. Banco de Dados</button>
+        <button class="nav-btn" data-page="exports">14. Exportações</button>
+        <button class="nav-btn" data-page="settings">15. Configurações</button>
+        <button class="nav-btn" data-page="security">16. Segurança</button>
+      </nav>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" id="btnToggleMenu">☰</button>
+          <div>
+            <h1 id="pageTitle">Dashboard</h1>
+            <small id="stationMeta">Aguardando telemetria...</small>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <span class="badge" id="badgeRisk">RISCO: NORMAL</span>
+          <span class="badge" id="badgeAuth">VISITANTE</span>
+          <button class="btn sm" id="btnQuickLogin">Login Admin</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- 1. DASHBOARD -->
+        <section class="page active" id="page-dashboard">
+          <div class="kpi-grid">
+            <div class="kpi"><div class="kpi-lbl">Temperatura</div><div class="kpi-val" id="kpiTemp">--.- °C</div><div class="kpi-sub" id="kpiTempSub">DHT22 D4</div></div>
+            <div class="kpi"><div class="kpi-lbl">Umidade</div><div class="kpi-val" id="kpiHum">--.- %</div><div class="kpi-sub" id="kpiHumSub">Relativa</div></div>
+            <div class="kpi"><div class="kpi-lbl">MQ-135 (D34)</div><div class="kpi-val" id="kpiMq">-.-- Rs/R0</div><div class="kpi-sub" id="kpiMqSub">Est. exp.</div></div>
+            <div class="kpi"><div class="kpi-lbl">Ponto de Orvalho</div><div class="kpi-val" id="kpiDew">--.- °C</div><div class="kpi-sub" id="kpiDewSub">Delta: --.- °C</div></div>
+            <div class="kpi"><div class="kpi-lbl">Sensação Térmica</div><div class="kpi-val" id="kpiHeat">--.- °C</div><div class="kpi-sub" id="kpiHeatSub">Conforto</div></div>
+            <div class="kpi"><div class="kpi-lbl">SW-520D (D2)</div><div class="kpi-val" id="kpiTilt">ESTÁVEL</div><div class="kpi-sub" id="kpiTiltSub">Pino D2</div></div>
+            <div class="kpi"><div class="kpi-lbl">Nível de Risco</div><div class="kpi-val" id="kpiRisk">NORMAL</div><div class="kpi-sub" id="kpiCls">AMBIENTE_ESTAVEL</div></div>
+            <div class="kpi"><div class="kpi-lbl">Uptime</div><div class="kpi-val" id="kpiUp">0 s</div><div class="kpi-sub" id="kpiSeq">Amostra #0</div></div>
+            <div class="kpi"><div class="kpi-lbl">Heap Livre</div><div class="kpi-val" id="kpiHeap">--- KB</div><div class="kpi-sub" id="kpiCpu">CPU: --.- °C</div></div>
+            <div class="kpi"><div class="kpi-lbl">Wi-Fi</div><div class="kpi-val" id="kpiWifi">AP</div><div class="kpi-sub" id="kpiWifiSub">192.168.4.1</div></div>
+            <div class="kpi"><div class="kpi-lbl">Armazenamento</div><div class="kpi-val" id="kpiStore">0 / 4320</div><div class="kpi-sub" id="kpiStoreSub">Janela 12h @ 10s</div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Evolução em Tempo Real</h2>
+              <div class="controls-inline">
+                <select id="dashVarSelect">
+                  <option value="t">Temperatura (°C)</option>
+                  <option value="h">Umidade (%)</option>
+                  <option value="mq_r">MQ-135 Razão Rs/R0</option>
+                  <option value="dp">Ponto de Orvalho (°C)</option>
+                  <option value="hi">Sensação Térmica (°C)</option>
+                </select>
+                <button class="btn sm" id="btnExportDashJson">JSON</button>
+                <button class="btn sm" id="btnExportDashCsv">CSV</button>
+              </div>
+            </div>
+            <div class="chart-wrap"><canvas id="dashChart"></canvas></div>
+          </div>
+        </section>
+
+        <!-- 2. CLIMA -->
+        <section class="page" id="page-climate"><div class="card" id="climateBox"></div></section>
+
+        <!-- 3. QUALIDADE DO AR -->
+        <section class="page" id="page-air">
+          <div class="card" id="airBox"></div>
+          <div class="card notice">
+            <strong>Aviso Técnico:</strong> Os valores de concentração estimada (PPM/AQI) do MQ-135 em ambiente não controlado são estimativas experimentais sem certificação metrológica oficial.
+          </div>
+        </section>
+
+        <!-- 4. ESTATÍSTICAS -->
+        <section class="page" id="page-stats">
+          <div class="card">
+            <div class="card-head">
+              <h2>Estatística Descritiva e Associação</h2>
+              <div class="controls-inline">
+                <select id="statsVar">
+                  <option value="0">Temperatura (°C)</option>
+                  <option value="1">Umidade (%)</option>
+                  <option value="2">MQ-135 ADC Bruto</option>
+                  <option value="3">MQ-135 Rs/R0</option>
+                  <option value="5">Ponto de Orvalho (°C)</option>
+                  <option value="6">Sensação Térmica (°C)</option>
+                </select>
+                <select id="statsWindow">
+                  <option value="600">Últimos 10 min</option>
+                  <option value="1800">Últimos 30 min</option>
+                  <option value="3600" selected>Última hora</option>
+                  <option value="10800">Últimas 3 horas</option>
+                  <option value="21600">Últimas 6 horas</option>
+                  <option value="43200">Últimas 12 horas</option>
+                </select>
+                <button class="btn primary sm" id="btnRefreshStats">Calcular</button>
+              </div>
+            </div>
+            <div id="statsContent" class="kv-grid"></div>
+          </div>
+        </section>
+
+        <!-- 5. SÉRIES TEMPORAIS -->
+        <section class="page" id="page-timeseries">
+          <div class="card">
+            <div class="card-head">
+              <h2>Séries Temporais e Comparação de Variáveis</h2>
+              <div class="controls-inline">
+                <select id="tsLimit">
+                  <option value="30">Últimas 30 amostras (~5 min)</option>
+                  <option value="60" selected>Últimas 60 amostras (~10 min)</option>
+                  <option value="90">Últimas 90 amostras (~15 min)</option>
+                </select>
+                <button class="btn sm" id="btnResetZoom">Atualizar Série</button>
+              </div>
+            </div>
+            <div class="chart-wrap tall"><canvas id="tsChart"></canvas></div>
+            <div id="tsMetricsBox" class="kv-grid" style="margin-top:14px;"></div>
+          </div>
+        </section>
+
+        <!-- 6. EVENTOS -->
+        <section class="page" id="page-events">
+          <div class="card">
+            <div class="card-head">
+              <h2>Histórico de Eventos e Auditoria</h2>
+              <button class="btn sm" id="btnRefreshEvents">Atualizar</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>ID</th><th>Uptime</th><th>Categoria</th><th>Severidade</th><th>Origem</th><th>Descrição</th></tr></thead>
+                <tbody id="eventsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. ALARMES -->
+        <section class="page" id="page-alarms">
+          <div class="card">
+            <h2>Alarme Físico de Alteração de Estado — SW-520D (Pino D2)</h2>
+            <div id="alarmStatusBox" class="kv-grid"></div>
+            <div class="btn-row">
+              <button class="btn ok" onclick="postAlarm('arm')">Ativar Alarme</button>
+              <button class="btn warn" onclick="postAlarm('disarm')">Desarmar Alarme</button>
+              <button class="btn danger" onclick="postAlarm('mute')">Silenciar Buzzer</button>
+              <button class="btn ok" onclick="postAlarm('unmute')">Reativar Buzzer</button>
+              <button class="btn" onclick="postAlarm('pattern', {pattern:0})">Padrão Ambulância</button>
+              <button class="btn" onclick="postAlarm('pattern', {pattern:1})">Padrão Contagem Regressiva</button>
+              <button class="btn" onclick="postAlarm('test', {type:'ambulance'})">Testar Ambulância</button>
+              <button class="btn" onclick="postAlarm('test', {type:'countdown'})">Testar Contagem Regressiva</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8. CONTROLE DE LEDS -->
+        <section class="page" id="page-leds">
+          <div class="card">
+            <h2>Controle Independente dos LEDs (D25 Verde, D26 Azul, D27 Vermelho)</h2>
+            <div class="form-grid">
+              <div class="form-group">
+                <label>LED Verde (D25) — Modo</label>
+                <select id="ledGMode"><option value="0">Automático</option><option value="1">Ligado</option><option value="2">Desligado</option><option value="3">Respiração</option><option value="4">Pulso Op.</option><option value="5">Piscar</option></select>
+                <label>PWM (0-255)</label><input type="number" id="ledGPwm" min="0" max="255" value="180" />
+                <button class="btn primary" onclick="applyLed('green')">Aplicar LED Verde</button>
+              </div>
+              <div class="form-group">
+                <label>LED Azul (D26) — Modo</label>
+                <select id="ledBMode"><option value="0">Automático</option><option value="1">Ligado</option><option value="2">Desligado</option><option value="3">Piscar Comm</option><option value="7">Piscar Telegram</option></select>
+                <label>PWM (0-255)</label><input type="number" id="ledBPwm" min="0" max="255" value="220" />
+                <button class="btn primary" onclick="applyLed('blue')">Aplicar LED Azul</button>
+              </div>
+              <div class="form-group">
+                <label>LED Vermelho (D27) — Modo</label>
+                <select id="ledRMode"><option value="0">Automático</option><option value="1">Ligado</option><option value="2">Desligado (se seguro)</option><option value="3">Piscar Lento</option><option value="4">Piscar Rápido</option><option value="5">Alerta</option><option value="6">Alarme</option></select>
+                <label>PWM (0-255)</label><input type="number" id="ledRPwm" min="0" max="255" value="255" />
+                <button class="btn primary" onclick="applyLed('red')">Aplicar LED Vermelho</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 9. CONTROLE DE ÁUDIO -->
+        <section class="page" id="page-audio">
+          <div class="card">
+            <h2>Painel de Áudio — Buzzer Ativo 5V (Pino D14)</h2>
+            <div class="btn-row">
+              <button class="btn" onclick="postAlarm('test', {type:'short'})">Teste Bip Curto</button>
+              <button class="btn" onclick="postAlarm('test', {type:'long'})">Teste Bip Longo</button>
+              <button class="btn" onclick="postAlarm('test', {type:'ambulance'})">Teste Ambulância</button>
+              <button class="btn" onclick="postAlarm('test', {type:'countdown'})">Teste Regressiva</button>
+              <button class="btn warn" onclick="postAlarm('test', {type:'gas'})">Teste Alarme Gás</button>
+              <button class="btn danger" onclick="postAlarm('mute')">Silenciar Agora</button>
+              <button class="btn ok" onclick="postAlarm('unmute')">Reativar Áudio</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 10. SAÚDE DO ESP32 -->
+        <section class="page" id="page-health"><div class="card" id="healthBox"></div></section>
+
+        <!-- 11. CONECTIVIDADE -->
+        <section class="page" id="page-network">
+          <div class="card" id="netStatusBox"></div>
+          <div class="card">
+            <h3>Configurar Rede Wi-Fi STA (SoftAP 'atalaia3' em 192.168.4.1 permanece ativo)</h3>
+            <div class="btn-row" style="margin-bottom:10px;">
+              <button class="btn primary" id="btnScanWifi">Escanear Redes</button>
+            </div>
+            <div id="scanList" class="scan-list"></div>
+            <div class="form-grid" style="margin-top:10px;">
+              <div class="form-group"><label>SSID</label><input type="text" id="wifiSsidInput" placeholder="Nome da rede" /></div>
+              <div class="form-group"><label>Senha</label><input type="password" id="wifiPassInput" placeholder="Senha (vazio se aberta)" /></div>
+            </div>
+            <div class="btn-row">
+              <button class="btn ok" id="btnConnectWifi">Conectar e Salvar</button>
+              <button class="btn warn" id="btnForgetWifi">Esquecer Rede</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 12. LOCALIZAÇÃO -->
+        <section class="page" id="page-location"><div class="card" id="locationBox"></div></section>
+
+        <!-- 13. BANCO DE DADOS -->
+        <section class="page" id="page-database">
+          <div class="card">
+            <h2>Banco de Dados LittleFS — Janela Móvel 12h (4.320 Registros @ 10s)</h2>
+            <div id="dbStatsBox" class="kv-grid"></div>
+            <div class="btn-row">
+              <button class="btn" onclick="downloadFile('/api/export/json?limit=250')">Exportar JSON</button>
+              <button class="btn" onclick="downloadFile('/api/export/csv?limit=500')">Exportar CSV</button>
+              <button class="btn primary" onclick="exportXlsxWorkbook(false)">Exportar XLSX</button>
+              <button class="btn warn" onclick="exportXlsxWorkbook(true)">Exportar XLSX e Limpar</button>
+              <button class="btn danger" onclick="clearDatabaseWithConfirm()">Limpar Banco</button>
+              <button class="btn" onclick="refreshAll()">Atualizar Informações</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 14. EXPORTAÇÕES -->
+        <section class="page" id="page-exports">
+          <div class="card">
+            <h2>Exportação de Dados (JSON, CSV e Planilha XLSX Multi-Abas)</h2>
+            <div class="form-grid">
+              <div class="form-group"><label>Quantidade de Registros</label><input type="number" id="expLimit" min="10" max="500" value="200" /></div>
+              <div class="form-group"><label>Separador CSV</label><select id="expSep"><option value="">Padrão do sistema</option><option value=";">Ponto e vírgula (;)</option><option value=",">Vírgula (,)</option><option value="tab">Tabulação</option></select></div>
+            </div>
+            <div class="btn-row">
+              <button class="btn" id="btnExpJson">Baixar JSON</button>
+              <button class="btn" id="btnExpCsv">Baixar CSV</button>
+              <button class="btn primary" id="btnExpXlsx">Gerar e Baixar XLSX</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 15. CONFIGURAÇÕES -->
+        <section class="page" id="page-settings">
+          <div class="card">
+            <h2>Configurações da Estação, Limites e Privacidade</h2>
+            <div class="form-grid">
+              <div class="form-group"><label>Identificador da Estação</label><input type="text" id="cfgStationId" /></div>
+              <div class="form-group"><label>Limiar de Gás (PPM est.)</label><input type="number" id="cfgGasThresh" step="10" /></div>
+              <div class="form-group"><label>Temperatura Crítica (°C)</label><input type="number" id="cfgTempCrit" step="0.5" /></div>
+              <div class="form-group"><label>Debounce SW-520D (ms)</label><input type="number" id="cfgDebounce" step="10" /></div>
+              <div class="form-group"><label>Estabilização SW-520D (ms)</label><input type="number" id="cfgStabilize" step="500" /></div>
+              <div class="form-group"><label>Modo de Privacidade</label><select id="cfgPrivacy"><option value="0">Público</option><option value="1">Demonstração</option><option value="2">Técnico</option><option value="3">Administrativo</option></select></div>
+              <div class="form-group"><label>Endpoint Telemetria Remota</label><input type="text" id="cfgRemoteEp" placeholder="http://servidor/api/ingest" /></div>
+            </div>
+            <div class="btn-row">
+              <button class="btn ok" id="btnSaveCfg">Salvar Configurações</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 16. SEGURANÇA -->
+        <section class="page" id="page-security">
+          <div class="card">
+            <h2>Autenticação Administrativa e Alteração de Senha</h2>
+            <div class="form-grid">
+              <div class="form-group"><label>Senha Administrativa</label><input type="password" id="authPassInput" placeholder="Senha do administrador" /></div>
+              <div class="form-group"><label>Senha Atual (para troca)</label><input type="password" id="curPassInput" /></div>
+              <div class="form-group"><label>Nova Senha (mín. 8 chars)</label><input type="password" id="newPassInput" /></div>
+            </div>
+            <div class="btn-row">
+              <button class="btn primary" id="btnLogin">Entrar (Sessão 30 min)</button>
+              <button class="btn" id="btnLogout">Encerrar Sessão</button>
+              <button class="btn warn" id="btnChangePass">Alterar Senha</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
