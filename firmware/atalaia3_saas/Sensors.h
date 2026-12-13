@@ -55,6 +55,8 @@ bool setDhtModelConfig(uint8_t model, bool lockModel);
 Mq135Reading readMq135Detailed(float tempC, float humPct);
 Mq135Reading readMq2Detailed(float tempC, float humPct);
 LdrReading readLdrDetailed();
+void calibrateLdrDark();
+void calibrateLdrLight();
 bool calibrateMq135CleanAir(float knownCleanAirRatio = 1.0f);
 bool calibrateMq2CleanAir(float knownCleanAirRatio = 1.0f);
 float getMq135BaselineRatio();

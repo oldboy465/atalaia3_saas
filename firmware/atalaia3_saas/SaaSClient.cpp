@@ -58,6 +58,10 @@ static void executeCloudCommands(JsonArray cmds) {
     } else if (strcmp(action, "calibrate_mq") == 0) {
       calibrateMq135CleanAir(1.0f);
       calibrateMq2CleanAir(1.0f);
+    } else if (strcmp(action, "cal_ldr_dark") == 0) {
+      calibrateLdrDark();
+    } else if (strcmp(action, "cal_ldr_light") == 0) {
+      calibrateLdrLight();
     } else if (strcmp(action, "servo") == 0) {
       if (cmd["sweep"].as<bool>()) {
         triggerServoSweepTest(3200);

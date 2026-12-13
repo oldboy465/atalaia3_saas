@@ -378,187 +378,37 @@ LdrReading readLdrDetailed() {
   r.voltagePin = constrain(vPin, 0.0f, MQ135_ADC_VREF);
 
   // Topologia: 3V3 -> LDR -> NO (D35) -> 10 kOhm -> GND
-  // Mais luz = menor resistencia LDR = maior tensao no pino D35
   float vSafe = constrain(r.voltagePin, 0.01f, MQ135_ADC_VREF - 0.01f);
   r.resistanceKohm = LDR_SERIES_RESISTOR_KOHM * ((MQ135_ADC_VREF - vSafe) / vSafe);
 
-  float pct = (r.voltagePin / MQ135_ADC_VREF) * 100.0f;
-  r.lightPct = constrain(pct, 0.0f, 100.0f);
+  int32_t darkRef  = (sysCfg.ldrDarkRaw > 0 && sysCfg.ldrDarkRaw < 4050) ? sysCfg.ldrDarkRaw : LDR_DARK_RAW_DEFAULT;
+  int32_t lightRef = (sysCfg.ldrLightRaw > darkRef + 100) ? sysCfg.ldrLightRaw : LDR_LIGHT_RAW_DEFAULT;
 
-  // Estimativa relativa em lux (curva gamma empirica para LDR 10k)
-  float rRatio = constrain(10.0f / max(0.05f, r.resistanceKohm), 0.01f, 100.0f);
-  r.luxEstimate = constrain(120.0f * pow(rRatio, 1.35f), 0.0f, 10000.0f);
+  // Normalizacao logaritmica entre escuro calibrado (0%) e luz maxima (100%)
+  float norm = (float)(r.rawAdc - darkRef) / (float)(lightRef - darkRef);
+  norm = constrain(norm, 0.0f, 1.0f);
+  // Curva gamma 1.8 atenua hipersensibilidade na sombra (dedo sobre o LDR -> ~0-5%)
+  r.lightPct = constrain(pow(norm, 1.8f) * 100.0f, 0.0f, 100.0f);
+  r.luxEstimate = constrain(pow(norm, 2.2f) * 1000.0f, 0.0f, 5000.0f);
   r.healthState = SENSOR_OK;
   return r;
 }
 
-float getMq135BaselineRatio() {
-  return mqBaselineRatio;
-}
-
-float getMq2BaselineRatio() {
-  return mq2BaselineRatio;
-}
-
-void updateFastTiltMonitorNonBlocking() {
-  unsigned long now = millis();
-  // Filtro majoritario de 7 leituras contra ruido eletromagnetico do servo/Wi-Fi
-  int lowVotes = 0;
-  for (int i = 0; i < 7; i++) {
-    if (digitalRead(PIN_TILT_SW) == LOW) lowVotes++;
-    delayMicroseconds(250);
-  }
-  bool curLogic = (lowVotes >= 5);
-
-  if (curLogic != candidateTiltLogic) {
-    candidateTiltLogic = curLogic;
-    candidateSinceMs   = now;
-  } else if ((now - candidateSinceMs) >= sysCfg.tiltDebounceMs && curLogic != lastStableTiltLogic) {
-    bool prevLogic = lastStableTiltLogic;
-    lastStableTiltLogic = curLogic;
-
-    // Ignora micro-trepidacao durante janela ativa ou periodo de cooldown
-    if (tiltWindowActive || (tiltCooldownUntilMs > 0 && (long)(now - tiltCooldownUntilMs) < 0)) {
-      return;
-    }
-
-    bool restartedDuringActive = false;
-    bool isRepeated = (tiltLastChangeMs > 0 && (now - tiltLastChangeMs) <= 15000UL);
-
-    tiltEventCount++;
-    if (isRepeated) tiltRepeatedCount++;
-    tiltLastChangeMs = now;
-
-    String prevLabel = prevLogic ? "LOW(1)" : "HIGH(0)";
-    String nextLabel = curLogic  ? "LOW(1)" : "HIGH(0)";
-
-    if (sysCfg.tiltAlarmArmed) {
-      if (!tiltWindowActive) {
-        tiltActiveStartMs = now;
-      }
-      tiltWindowActive = true;
-      tiltWindowEndMs  = now + TILT_ALARM_DURATION_MS;
-      currentData.tilt_state = 1;
-
-      String desc = "Mudanca de inclinacao SW-520D (D2) (" + prevLabel + " -> " + nextLabel + ")" +
-                    (restartedDuringActive ? " [ALARME 5s REINICIADO]" : " [ALARME 5s INICIADO]") +
-                    (isRepeated ? " [REPETIDO]" : "") + ".";
-
-      recordMotionStart(now / 1000UL, isRepeated);
-      logSystemEvent(EVT_MOTION, 2, desc, "SW520D", prevLabel, nextLabel);
-      startTiltAlarm((TiltAlarmPattern)sysCfg.tiltAlarmPattern);
-    } else {
-      String desc = "Mudanca de inclinacao SW-520D (D2) (" + prevLabel + " -> " + nextLabel + ") [ALARME DESATIVADO].";
-      logSystemEvent(EVT_MOTION, 0, desc, "SW520D", prevLabel, nextLabel);
-    }
-  }
-
-  if (tiltWindowActive && ((long)(now - tiltWindowEndMs) >= 0 || !sysCfg.tiltAlarmArmed)) {
-    uint32_t durSec = (now >= tiltActiveStartMs) ? (uint32_t)((now - tiltActiveStartMs) / 1000UL) : 5U;
-    if (durSec == 0) durSec = 5U;
-
-    tiltWindowActive    = false;
-    tiltCooldownUntilMs = now + TILT_COOLDOWN_MS;
-    tiltLastDurSec      = durSec;
-    tiltAccumSec       += durSec;
-    currentData.tilt_state = 0;
-
-    stopTiltAlarm();
-    recordMotionEnd(now / 1000UL, durSec);
-    logSystemEvent(EVT_MOTION, 0,
-                   "Alarme de inclinacao SW-520D (D2) encerrado apos janela de 5s.",
-                   "SW520D");
-  }
-}
-
-TiltMonitorState getTiltMonitorState() {
-  unsigned long now = millis();
-  TiltMonitorState st;
-  st.active                 = tiltWindowActive && sysCfg.tiltAlarmArmed;
-  st.rawLogicState          = lastStableTiltLogic;
-  st.eventCount             = tiltEventCount;
-  st.repeatedEventCount     = tiltRepeatedCount;
-  st.accumulatedDurationSec = tiltAccumSec + (tiltWindowActive ? (uint32_t)((now - tiltActiveStartMs) / 1000UL) : 0U);
-  st.currentEventStartUptime= tiltWindowActive ? (uint32_t)(tiltActiveStartMs / 1000UL) : 0U;
-  st.lastEventDurationSec   = tiltLastDurSec;
-  st.stateChangeMs          = tiltLastChangeMs;
-  st.alarmWindowActive      = tiltWindowActive && sysCfg.tiltAlarmArmed;
-  st.alarmRemainingMs       = (tiltWindowActive && sysCfg.tiltAlarmArmed && (long)(tiltWindowEndMs - now) > 0)
-                              ? (uint32_t)(tiltWindowEndMs - now) : 0U;
-  return st;
-}
-
-void setTiltAlarmPattern(TiltAlarmPattern pattern) {
-  sysCfg.tiltAlarmPattern = (uint8_t)pattern;
-  saveSystemConfig();
-  if (tiltWindowActive && sysCfg.tiltAlarmArmed) {
-    startTiltAlarm(pattern);
-  }
-  logSystemEvent(EVT_ALARM, 0,
-                 String("Padrao de alarme de inclinacao SW-520D definido para: ") +
-                 (pattern == TILT_PAT_COUNTDOWN ? "CONTAGEM_REGRESSIVA" : "AMBULANCIA"),
-                 "SW520D");
-}
-
-void setTiltAlarmArmed(bool armed) {
-  sysCfg.tiltAlarmArmed = armed;
-  if (!armed) {
-    tiltWindowActive = false;
-    currentData.tilt_state = 0;
-    stopTiltAlarm();
-  } else if (armed && tiltWindowActive) {
-    startTiltAlarm((TiltAlarmPattern)sysCfg.tiltAlarmPattern);
+void calibrateLdrDark() {
+  LdrReading r = readLdrDetailed();
+  sysCfg.ldrDarkRaw = constrain(r.rawAdc, 50, 3900);
+  if (sysCfg.ldrLightRaw <= sysCfg.ldrDarkRaw + 150) {
+    sysCfg.ldrLightRaw = min((int32_t)4080, sysCfg.ldrDarkRaw + 800);
   }
   saveSystemConfig();
-  logSystemEvent(EVT_ALARM, 1,
-                 armed ? "Alarme de inclinacao SW-520D ATIVADO." : "Alarme de inclinacao SW-520D DESATIVADO.",
-                 "SW520D");
+  logSystemEvent(EVT_SENSOR, 0, "LDR (D35) ponto ESCURO (0%) calibrado em ADC=" + String(sysCfg.ldrDarkRaw), "LDR");
 }
 
-void resetTiltCounters() {
-  tiltEventCount    = 0;
-  tiltRepeatedCount = 0;
-  tiltAccumSec      = 0;
-  tiltLastDurSec    = 0;
-  logSystemEvent(EVT_MOTION, 0, "Contadores de inclinacao do SW-520D zerados.", "SW520D");
-}
-
-float calculateDewPoint(float tempC, float humPct) {
-  float h = constrain(humPct, 1.0f, 100.0f);
-  const float a = 17.625f;
-  const float b = 243.04f;
-  float alpha = log(h / 100.0f) + ((a * tempC) / (b + tempC));
-  return (b * alpha) / (a - alpha);
-}
-
-float calculateHeatIndex(float tempC, float humPct) {
-  if (tempC < 26.7f || humPct < 40.0f) return tempC;
-  float tf = tempC * 1.8f + 32.0f;
-  float rh = humPct;
-  float hiF = -42.379f + 2.04901523f * tf + 10.14333127f * rh
-              - 0.22475541f * tf * rh - 0.00683783f * tf * tf
-              - 0.05481717f * rh * rh + 0.00122874f * tf * tf * rh
-              + 0.00085282f * tf * rh * rh - 0.00000199f * tf * tf * rh * rh;
-  return (hiF - 32.0f) / 1.8f;
-}
-
-float calculateThermalComfortIndex(float tempC, float humPct) {
-  return tempC - (0.55f - 0.0055f * humPct) * (tempC - 14.5f);
-}
-
-static float updateThermalRate(float tempC, uint32_t upSec) {
-  if (tempHistoryCount < THERMAL_WINDOW_SAMPLES) {
-    tempHistory[tempHistoryCount++] = {tempC, upSec};
-  } else {
-    for (int i = 0; i < THERMAL_WINDOW_SAMPLES - 1; i++) {
-      tempHistory[i] = tempHistory[i + 1];
-    }
-    tempHistory[THERMAL_WINDOW_SAMPLES - 1] = {tempC, upSec};
-  }
-  if (tempHistoryCount < 3) return 0.0f;
-  uint32_t dt = tempHistory[tempHistoryCount - 1].uptimeSec - tempHistory[0].uptimeSec;
-  if (dt < 10) return 0.0f;
-  return ((tempHistory[tempHistoryCount - 1].temp - tempHistory[0].temp) / (float)dt) * 60.0f;
+void calibrateLdrLight() {
+  LdrReading r = readLdrDetailed();
+  sysCfg.ldrLightRaw = constrain(r.rawAdc, sysCfg.ldrDarkRaw + 150, 4090);
+  saveSystemConfig();
+  logSystemEvent(EVT_SENSOR, 0, "LDR (D35) ponto CLARO (100%) calibrado em ADC=" + String(sysCfg.ldrLightRaw), "LDR");
 }
 
 static int32_t readAdcFastAvg4(uint8_t pin) {
@@ -607,8 +457,11 @@ void updateFastOfflineTelemetryNonBlocking() {
   float vPinL = ((float)constrain(rawL, 0, 4095) / MQ135_ADC_MAX) * MQ135_ADC_VREF;
   float vSafeL = constrain(vPinL, 0.01f, MQ135_ADC_VREF - 0.01f);
   float rLdr = LDR_SERIES_RESISTOR_KOHM * ((MQ135_ADC_VREF - vSafeL) / vSafeL);
-  float pctL = constrain((vPinL / MQ135_ADC_VREF) * 100.0f, 0.0f, 100.0f);
-  float luxL = constrain(120.0f * pow(constrain(10.0f / max(0.05f, rLdr), 0.01f, 100.0f), 1.35f), 0.0f, 10000.0f);
+  int32_t dRef = (sysCfg.ldrDarkRaw > 0 && sysCfg.ldrDarkRaw < 4050) ? sysCfg.ldrDarkRaw : LDR_DARK_RAW_DEFAULT;
+  int32_t lRef = (sysCfg.ldrLightRaw > dRef + 100) ? sysCfg.ldrLightRaw : LDR_LIGHT_RAW_DEFAULT;
+  float normL = constrain((float)(rawL - dRef) / (float)(lRef - dRef), 0.0f, 1.0f);
+  float pctL = constrain(pow(normL, 1.8f) * 100.0f, 0.0f, 100.0f);
+  float luxL = constrain(pow(normL, 2.2f) * 1000.0f, 0.0f, 5000.0f);
 
   currentData.uptime_sec    = now / 1000UL;
   currentData.mq135_raw     = raw1;

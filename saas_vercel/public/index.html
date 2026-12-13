@@ -170,6 +170,8 @@
           <label>Calibração MQ-135 (D34) / MQ-2 (D32) &amp; Testes</label>
           <div class="row">
             <button class="btn pri" onclick="sendCmd({action:'calibrate_mq'})">Calibrar Ar Limpo (R0)</button>
+            <button class="btn warn" onclick="sendCmd({action:'cal_ldr_dark'})">LDR Escuro (0%)</button>
+            <button class="btn ok" onclick="sendCmd({action:'cal_ldr_light'})">LDR Claro (100%)</button>
             <button class="btn" onclick="sendCmd({action:'test_audio',type:'short'})">Bip Curto</button>
             <button class="btn" onclick="sendCmd({action:'test_audio',type:'ambulance'})">Teste Ambulância</button>
             <button class="btn" onclick="sendCmd({action:'beep_collect'})">Alternar Bip Coleta</button>

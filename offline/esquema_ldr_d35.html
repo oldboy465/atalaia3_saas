@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Guia Visual Didático — Ligação LDR (D35) no ESP32 DevKit V1</title>
+  <style>
+    :root { --bg:#060c18; --panel:#0f172a; --border:#263b5e; --txt:#f1f5f9; --muted:#94a3b8; --ok:#10b981; --err:#ef4444; --acc:#38bdf8; --lux:#fde047; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { background:var(--bg); color:var(--txt); font-family:'Segoe UI',system-ui,sans-serif; padding:18px; line-height:1.5; }
+    .wrap { max-width:1180px; margin:0 auto; }
+    header { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px 20px; margin-bottom:16px; }
+    h1 { font-size:1.25rem; color:var(--acc); }
+    p.sub { color:var(--muted); font-size:0.86rem; margin-top:4px; }
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; }
+    @media(max-width:900px){ .grid{ grid-template-columns:1fr; } }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px; }
+    .card.ok { border-top:4px solid var(--ok); }
+    .card.err { border-top:4px solid var(--err); }
+    h2 { font-size:1rem; margin-bottom:10px; display:flex; align-items:center; gap:8px; }
+    .badge-ok { background:rgba(16,185,129,.18); color:var(--ok); padding:2px 8px; border-radius:6px; font-size:0.75rem; }
+    .badge-err { background:rgba(239,68,68,.18); color:var(--err); padding:2px 8px; border-radius:6px; font-size:0.75rem; }
+    svg { width:100%; height:auto; background:#040811; border:1px solid var(--border); border-radius:10px; margin-bottom:12px; }
+    ul { padding-left:18px; font-size:0.86rem; color:#cbd5e1; }
+    li { margin-bottom:6px; }
+    .sim-box { background:#040811; border:1px solid var(--border); border-radius:10px; padding:14px; margin-top:10px; }
+    input[type=range] { width:100%; margin:10px 0; }
+    .sim-vals { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin-top:8px; }
+    .sv { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:10px; }
+    .sv span { font-size:0.72rem; color:var(--muted); display:block; }
+    .sv strong { font-size:1.1rem; color:var(--lux); }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>ATALAIA 3 — Diagrama Visual &amp; Simulador do Divisor LDR (Pino D35)</h1>
+    <p class="sub">Comparativo didático entre a montagem correta (divisor de tensão paralelo ao nó D35) e o curto/série que desliga a USB do ESP32.</p>
+  </header>
+
+  <div class="grid">
+    <!-- LADO ESQUERDO: LIGAÇÃO CORRETA -->
+    <div class="card ok">
+      <h2><span class="badge-ok">CORRETO</span> Divisor de Tensão no Nó D35</h2>
+      <svg viewBox="0 0 460 300">
+        <!-- Trilhos -->
+        <rect x="25" y="20" width="120" height="34" rx="6" fill="#7f1d1d" stroke="#ef4444" stroke-width="2"/>
+        <text x="85" y="42" fill="#fecaca" font-size="13" font-weight="bold" text-anchor="middle">PINO 3V3 (ESP32)</text>
+
+        <rect x="295" y="133" width="140" height="36" rx="6" fill="#0c4a6e" stroke="#38bdf8" stroke-width="2"/>
+        <text x="365" y="156" fill="#bae6fd" font-size="13" font-weight="bold" text-anchor="middle">PINO D35 (ADC1)</text>
+
+        <rect x="25" y="246" width="120" height="34" rx="6" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/>
+        <text x="85" y="268" fill="#e2e8f0" font-size="13" font-weight="bold" text-anchor="middle">PINO GND (ESP32)</text>
+
+        <!-- Fio 3V3 -> LDR -->
+        <line x1="85" y1="54" x2="85" y2="82" stroke="#ef4444" stroke-width="4"/>
+
+        <!-- LDR -->
+        <circle cx="85" cy="105" r="23" fill="#422006" stroke="#fde047" stroke-width="3"/>
+        <text x="85" y="109" fill="#fde047" font-size="12" font-weight="bold" text-anchor="middle">LDR</text>
+        <text x="120" y="102" fill="#fde047" font-size="11">Perna 1 no 3V3</text>
+        <text x="120" y="117" fill="#fde047" font-size="11">Perna 2 no NÓ D35</text>
+
+        <!-- NÓ CENTRAL D35 -->
+        <line x1="85" y1="128" x2="85" y2="174" stroke="#38bdf8" stroke-width="4"/>
+        <circle cx="85" cy="151" r="7" fill="#38bdf8"/>
+        <line x1="85" y1="151" x2="295" y2="151" stroke="#38bdf8" stroke-width="4"/>
+        <text x="190" y="143" fill="#38bdf8" font-size="11" font-weight="bold" text-anchor="middle">MESMA COLUNA DA PROTOBOARD</text>
+
+        <!-- Resistor 10k -> GND -->
+        <rect x="67" y="174" width="36" height="48" rx="5" fill="#1e3a8a" stroke="#60a5fa" stroke-width="2"/>
+        <text x="85" y="202" fill="#dbeafe" font-size="11" font-weight="bold" text-anchor="middle">10kΩ</text>
+        <text x="120" y="195" fill="#93c5fd" font-size="11">Perna 1 no NÓ D35</text>
+        <text x="120" y="210" fill="#93c5fd" font-size="11">Perna 2 no GND</text>
+
+        <line x1="85" y1="222" x2="85" y2="246" stroke="#94a3b8" stroke-width="4"/>
+      </svg>
+      <ul>
+        <li><strong>Passo 1 (USB Desconectada):</strong> Ligue uma perna do LDR no pino <strong>3V3</strong>.</li>
+        <li><strong>Passo 2:</strong> Ligue a outra perna do LDR em uma coluna livre da protoboard (este é o <strong>Nó D35</strong>).</li>
+        <li><strong>Passo 3:</strong> Nessa <strong>mesma coluna</strong>, espete um jumper indo para o pino <strong>D35</strong> do ESP32 e uma perna do resistor de <strong>10 kΩ</strong>.</li>
+        <li><strong>Passo 4:</strong> Ligue a outra perna do resistor de <strong>10 kΩ</strong> no trilho <strong>GND</strong>.</li>
+      </ul>
+    </div>
+
+    <!-- LADO DIREITO: POR QUE A PLACA DESLIGAVA -->
+    <div class="card err">
+      <h2><span class="badge-err">ERRO / CURTO</span> Por que a placa desligava ao encostar no GND</h2>
+      <svg viewBox="0 0 460 300">
+        <rect x="25" y="20" width="120" height="34" rx="6" fill="#7f1d1d" stroke="#ef4444" stroke-width="2"/>
+        <text x="85" y="42" fill="#fecaca" font-size="13" font-weight="bold" text-anchor="middle">PINO 3V3</text>
+
+        <line x1="85" y1="54" x2="85" y2="145" stroke="#ef4444" stroke-width="4"/>
+        <circle cx="85" cy="95" r="20" fill="#422006" stroke="#fde047" stroke-width="2"/>
+        <text x="85" y="99" fill="#fde047" font-size="11" font-weight="bold" text-anchor="middle">LDR</text>
+
+        <!-- Curto direto 3V3 -> GND ou pino errado -->
+        <path d="M 85 145 L 240 145 L 240 246" fill="none" stroke="#ef4444" stroke-width="4" stroke-dasharray="6,4"/>
+        <text x="250" y="135" fill="#fca5a5" font-size="11" font-weight="bold">⚠ Se encostar no trilho 3V3 ou pino</text>
+        <text x="250" y="150" fill="#fca5a5" font-size="11" font-weight="bold">vizinho com USB ligada = CURTO!</text>
+
+        <rect x="180" y="246" width="120" height="34" rx="6" fill="#1e293b" stroke="#ef4444" stroke-width="2"/>
+        <text x="240" y="268" fill="#fca5a5" font-size="13" font-weight="bold" text-anchor="middle">GND (DESARMA USB)</text>
+
+        <text x="30" y="195" fill="#cbd5e1" font-size="12">• No DevKit V1 (30 pinos), o pino 3V3 fica</text>
+        <text x="30" y="213" fill="#cbd5e1" font-size="12">  exatamente ao lado do GND na ponta da placa.</text>
+        <text x="30" y="231" fill="#cbd5e1" font-size="12">• Qualquer esbarrão fecha curto no regulador 3.3V.</text>
+      </svg>
+      <ul>
+        <li><strong>Causa 1:</strong> No ESP32 DevKit V1 de 30 pinos, os pinos <code>3V3</code> e <code>GND</code> ficam lado a lado na extremidade inferior esquerda. Ao espetar o resistor com a placa energizada, um leve toque fecha curto direto entre <code>3V3</code> e <code>GND</code>, fazendo o PC desconectar a porta COM por proteção.</li>
+        <li><strong>Causa 2:</strong> Nunca coloque o resistor em série no fio do D35 deixando o D35 aterrado direto no GND (como no rascunho anterior), senão a leitura fica travada em <code>0 V</code>.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- SIMULADOR INTERATIVO DA NOVA CURVA LOGARÍTMICA (aj13.py) -->
+  <div class="card">
+    <h2>Simulador Interativo da Nova Curva Calibrada (aj13.py • Gamma 1.8)</h2>
+    <p class="sub">Arraste o controle abaixo para ver como o firmware v6.2 traduz a resistência do LDR no pino D35 após o <code>aj13.py</code>:</p>
+    <div class="sim-box">
+      <label><strong>Resistência Atual do LDR:</strong> <span id="lblR">15.0 kΩ (Sombra / Dedo)</span></label>
+      <input type="range" id="rngR" min="0.4" max="30" step="0.2" value="15.0" oninput="simLdr()" />
+      <div class="sim-vals">
+        <div class="sv"><span>Tensão no Pino D35</span><strong id="vD35">1.32 V</strong></div>
+        <div class="sv"><span>ADC Bruto (0–4095)</span><strong id="vAdc">1638</strong></div>
+        <div class="sv"><span>Luminosidade Calibrada</span><strong id="vPct">0.0 %</strong></div>
+        <div class="sv"><span>Lux Relativo Estimado</span><strong id="vLux">0 lux</strong></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function simLdr() {
+  const rLdr = Number(document.getElementById('rngR').value);
+  const v = 3.3 * (10.0 / (rLdr + 10.0));
+  const adc = Math.round((v / 3.3) * 4095);
+  const darkRef = 2850, lightRef = 3980;
+  const norm = Math.max(0, Math.min(1, (adc - darkRef) / (lightRef - darkRef)));
+  const pct = Math.pow(norm, 1.8) * 100;
+  const lux = Math.pow(norm, 2.2) * 1000;
+
+  let cen = 'Ambiente Normal';
+  if (rLdr >= 12) cen = 'Sombra Forte / Dedo em cima';
+  else if (rLdr >= 4) cen = 'Sombra Leve / Luz Indireta';
+  else if (rLdr <= 1.2) cen = 'Lanterna / Luz Direta';
+
+  document.getElementById('lblR').textContent = `${rLdr.toFixed(1)} kΩ (${cen})`;
+  document.getElementById('vD35').textContent = `${v.toFixed(2)} V`;
+  document.getElementById('vAdc').textContent = adc;
+  document.getElementById('vPct').textContent = `${pct.toFixed(1)} %`;
+  document.getElementById('vLux').textContent = `${Math.round(lux)} lux`;
+}
+simLdr();
+</script>
+</body>
+</html>

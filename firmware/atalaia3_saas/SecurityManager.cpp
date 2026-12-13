@@ -139,6 +139,10 @@ void processSerialProvisioning() {
     saveSecretsToFlash();
     revokeAllWebSessions();
     Serial.println("[SEC] Credenciais restauradas.");
+  } else if (line == "CAL_LDR_DARK") {
+    calibrateLdrDark();
+  } else if (line == "CAL_LDR_LIGHT") {
+    calibrateLdrLight();
   } else if (line == "GET_TELEMETRY") {
     executePeriodicSampling10s();
   } else if (line == "PROV_STATUS") {

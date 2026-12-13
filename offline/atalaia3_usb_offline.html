@@ -300,6 +300,8 @@
         <h2>Monitor Serial High-Speed (USB_JSON_FAST @ 250 ms)</h2>
         <div class="controls">
           <label style="font-size:0.75rem"><input type="checkbox" id="chkLogFast" /> Exibir frames 4Hz no log</label>
+          <button class="btn warn" onclick="sendSerialCmd('CAL_LDR_DARK')">Calibrar Escuro (0%)</button>
+          <button class="btn pri" onclick="sendSerialCmd('CAL_LDR_LIGHT')">Calibrar Claro (100%)</button>
           <button class="btn" onclick="sendSerialCmd('GET_TELEMETRY')">Forçar Amostra 10s</button>
           <button class="btn" onclick="document.getElementById('serialLog').textContent=''">Limpar</button>
         </div>

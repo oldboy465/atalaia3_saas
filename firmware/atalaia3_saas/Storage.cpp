@@ -156,6 +156,8 @@ void resetSystemConfigToDefaults() {
   sysCfg.servoDefaultAngle   = 90;
   sysCfg.servoAutoAlertSweep = false;
   sysCfg.servoTrimUs         = 0;
+  sysCfg.ldrDarkRaw          = LDR_DARK_RAW_DEFAULT;
+  sysCfg.ldrLightRaw         = LDR_LIGHT_RAW_DEFAULT;
 
   sysCfg.tempAttentionC      = 36.0f;
   sysCfg.tempAlertC          = 42.0f;
@@ -235,6 +237,8 @@ void loadSystemConfig() {
     sysCfg.servoDefaultAngle   = doc["srv_ang"] | 90;
     sysCfg.servoAutoAlertSweep = doc["srv_auto"] | false;
     sysCfg.servoTrimUs         = doc["srv_trim"] | 0;
+    sysCfg.ldrDarkRaw          = doc["ldr_dark"] | LDR_DARK_RAW_DEFAULT;
+    sysCfg.ldrLightRaw         = doc["ldr_light"] | LDR_LIGHT_RAW_DEFAULT;
 
     sysCfg.tempAttentionC      = doc["t_att"] | 36.0f;
     sysCfg.tempAlertC          = doc["t_alt"] | 42.0f;
@@ -317,6 +321,8 @@ bool saveSystemConfig() {
   doc["srv_ang"]      = sysCfg.servoDefaultAngle;
   doc["srv_auto"]     = sysCfg.servoAutoAlertSweep;
   doc["srv_trim"]     = sysCfg.servoTrimUs;
+  doc["ldr_dark"]     = sysCfg.ldrDarkRaw;
+  doc["ldr_light"]    = sysCfg.ldrLightRaw;
 
   doc["t_att"]        = sysCfg.tempAttentionC;
   doc["t_alt"]        = sysCfg.tempAlertC;

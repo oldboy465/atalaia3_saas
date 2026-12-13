@@ -80,6 +80,8 @@
 #define MQ2_RL_KOHM                 10.0f
 #define MQ2_RO_DEFAULT_KOHM         11.5f
 #define LDR_SERIES_RESISTOR_KOHM    10.0f
+#define LDR_DARK_RAW_DEFAULT        2850
+#define LDR_LIGHT_RAW_DEFAULT       3980
 #define GAS_PPM_MIN_ALLOWED         10.0f
 #define GAS_PPM_MAX_ALLOWED         5000.0f
 #define GAS_HYSTERESIS_DEFAULT      45.0f
@@ -327,6 +329,8 @@ struct SystemConfig {
   uint8_t  servoDefaultAngle;
   bool     servoAutoAlertSweep;
   int16_t  servoTrimUs;
+  int32_t  ldrDarkRaw;
+  int32_t  ldrLightRaw;
 
   float    tempAttentionC;
   float    tempAlertC;
