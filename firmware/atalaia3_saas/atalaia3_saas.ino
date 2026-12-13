@@ -78,6 +78,7 @@ void loop() {
   processSerialProvisioning();
 
   updateFastTiltMonitorNonBlocking();
+  updateFastOfflineTelemetryNonBlocking();
   updateActuatorsNonBlocking();
 
   if ((now - lastSampleTime) >= SAMPLE_INTERVAL_MS) {

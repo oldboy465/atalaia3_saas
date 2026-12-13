@@ -4,14 +4,35 @@ const charts = {};
 
 function toast(msg) {
   const el = document.getElementById('toast');
+  if (!el) return;
   el.textContent = msg;
   el.style.display = 'block';
   clearTimeout(window._t);
   window._t = setTimeout(() => el.style.display = 'none', 2800);
 }
 
+function formatSafeDate(val) {
+  if (!val) return 'Agora';
+  const d = new Date(val);
+  if (isNaN(d.getTime())) return String(val);
+  return d.toLocaleString('pt-BR', {
+    day: '2-digit', month: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit'
+  });
+}
+
+function formatSafeTime(val, fallbackIdx) {
+  if (!val) return `#${fallbackIdx}`;
+  const d = new Date(val);
+  if (isNaN(d.getTime())) return `#${fallbackIdx}`;
+  return d.toLocaleTimeString('pt-BR', {
+    hour: '2-digit', minute: '2-digit', second: '2-digit'
+  });
+}
+
 function initTooltips() {
   const box = document.getElementById('tipBox');
+  if (!box) return;
   document.addEventListener('mouseover', (e) => {
     const t = e.target.closest('[data-tip]');
     if (!t) return;
@@ -50,9 +71,9 @@ function initCharts() {
     data: {
       labels: [],
       datasets: [
-        { label: 'Temp (°C)', data: [], borderColor: '#f97316', backgroundColor: 'rgba(249,115,22,0.12)', tension: 0.25, pointRadius: 1.5, fill: true },
-        { label: 'Umidade (%)', data: [], borderColor: '#38bdf8', tension: 0.25, pointRadius: 1.5 },
-        { label: 'Orvalho (°C)', data: [], borderColor: '#a78bfa', borderDash: [4, 4], tension: 0.25, pointRadius: 1 }
+        { label: 'Temp (°C)', data: [], borderColor: '#f97316', backgroundColor: 'rgba(249,115,22,0.12)', tension: 0.25, pointRadius: 2, fill: true },
+        { label: 'Umidade (%)', data: [], borderColor: '#38bdf8', tension: 0.25, pointRadius: 2 },
+        { label: 'Orvalho (°C)', data: [], borderColor: '#a78bfa', borderDash: [4, 4], tension: 0.25, pointRadius: 1.5 }
       ]
     },
     options: baseChartOpts()
@@ -63,8 +84,8 @@ function initCharts() {
     data: {
       labels: [],
       datasets: [
-        { label: 'MQ-135 Rs/R0 (D34)', data: [], borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.12)', tension: 0.25, pointRadius: 1.5, fill: true },
-        { label: 'MQ-2 Rs/R0 (D32)', data: [], borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.12)', tension: 0.25, pointRadius: 1.5, fill: true }
+        { label: 'MQ-135 Rs/R0 (D34)', data: [], borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.12)', tension: 0.25, pointRadius: 2, fill: true },
+        { label: 'MQ-2 Rs/R0 (D32)', data: [], borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.12)', tension: 0.25, pointRadius: 2, fill: true }
       ]
     },
     options: baseChartOpts()
@@ -75,8 +96,8 @@ function initCharts() {
     data: {
       labels: [],
       datasets: [
-        { label: 'Luminosidade (%)', data: [], borderColor: '#fde047', backgroundColor: 'rgba(253,224,71,0.16)', tension: 0.25, pointRadius: 1.5, fill: true, yAxisID: 'y' },
-        { label: 'Lux Relativo (est.)', data: [], borderColor: '#38bdf8', tension: 0.25, pointRadius: 1, yAxisID: 'y1' }
+        { label: 'Luminosidade (%)', data: [], borderColor: '#fde047', backgroundColor: 'rgba(253,224,71,0.16)', tension: 0.25, pointRadius: 2, fill: true, yAxisID: 'y' },
+        { label: 'Lux Relativo (est.)', data: [], borderColor: '#38bdf8', tension: 0.25, pointRadius: 1.5, yAxisID: 'y1' }
       ]
     },
     options: baseChartOpts({
@@ -91,7 +112,7 @@ function initCharts() {
   charts.scatter = new Chart(document.getElementById('chartScatter'), {
     type: 'scatter',
     data: {
-      datasets: [{ label: 'Observações', data: [], backgroundColor: '#38bdf8', pointRadius: 3.5 }]
+      datasets: [{ label: 'Observações', data: [], backgroundColor: '#38bdf8', pointRadius: 4 }]
     },
     options: baseChartOpts()
   });
@@ -130,8 +151,8 @@ function initCharts() {
     data: {
       labels: [],
       datasets: [
-        { label: 'CPU Silício (°C)', data: [], borderColor: '#f43f5e', tension: 0.25, pointRadius: 1.5, yAxisID: 'y' },
-        { label: 'Wi-Fi RSSI (dBm)', data: [], borderColor: '#22d3ee', tension: 0.25, pointRadius: 1.5, yAxisID: 'y1' }
+        { label: 'CPU Silício (°C)', data: [], borderColor: '#f43f5e', tension: 0.25, pointRadius: 2, yAxisID: 'y' },
+        { label: 'Wi-Fi RSSI (dBm)', data: [], borderColor: '#22d3ee', tension: 0.25, pointRadius: 2, yAxisID: 'y1' }
       ]
     },
     options: baseChartOpts({
@@ -144,64 +165,80 @@ function initCharts() {
   });
 }
 
+function normalizeSample(r, idx) {
+  return {
+    seq: r.sample_seq ?? r.seq ?? (idx + 1),
+    ts: r.created_at ?? r.ts ?? null,
+    t: Number(r.temperature ?? r.t ?? 0),
+    h: Number(r.humidity ?? r.h ?? 0),
+    dp: Number(r.dew_point ?? r.dp ?? 0),
+    mq1: Number(r.mq_ratio ?? r.mq_r ?? 1),
+    mq2: Number(r.mq2_ratio ?? r.mq2_r ?? 1),
+    ldr: Number(r.ldr_pct ?? r.ldr ?? 0),
+    lux: Number(r.ldr_lux_est ?? 0),
+    cpu: Number(r.cpu_temp ?? r.cpu ?? 0),
+    rssi: Number(r.wifi_rssi ?? r.rssi ?? -70),
+    heap: Number(r.free_heap ?? 170000),
+    tilt: Boolean(r.tilt_active)
+  };
+}
+
 function updateScatterChart() {
   if (!charts.scatter || !lastSeries.length) return;
   const pair = document.getElementById('selScatterPair').value;
   let pts = [];
-  let lbl = 'Temperatura × Umidade';
+  let lbl = 'Temperatura (°C) × Umidade (%)';
   if (pair === 'tl') {
     lbl = 'Luminosidade (%) × Temperatura (°C)';
-    pts = lastSeries.map((r) => ({ x: Number(r.ldr_pct ?? 0), y: Number(r.temperature ?? 0) }));
+    pts = lastSeries.map((r) => ({ x: r.ldr, y: r.t }));
   } else if (pair === 'mm') {
     lbl = 'MQ-135 Rs/R0 × MQ-2 Rs/R0';
-    pts = lastSeries.map((r) => ({ x: Number(r.mq_ratio ?? 1), y: Number(r.mq2_ratio ?? 1) }));
+    pts = lastSeries.map((r) => ({ x: r.mq1, y: r.mq2 }));
   } else {
-    pts = lastSeries.map((r) => ({ x: Number(r.temperature ?? 0), y: Number(r.humidity ?? 0) }));
+    pts = lastSeries.map((r) => ({ x: r.t, y: r.h }));
   }
   charts.scatter.data.datasets[0].label = lbl;
   charts.scatter.data.datasets[0].data = pts;
   charts.scatter.update();
 }
 
-function updateAllCharts(series) {
+function updateAllCharts(rawSeries) {
+  const series = rawSeries.map((r, i) => normalizeSample(r, i));
   lastSeries = series;
   if (!series.length || !charts.climate) return;
 
-  const labels = series.map((r) => {
-    const dt = new Date(r.created_at);
-    return isNaN(dt.getTime()) ? `#${r.sample_seq}` : dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  });
+  const labels = series.map((r) => formatSafeTime(r.ts, r.seq));
 
   charts.climate.data.labels = labels;
-  charts.climate.data.datasets[0].data = series.map((r) => Number(r.temperature ?? 0));
-  charts.climate.data.datasets[1].data = series.map((r) => Number(r.humidity ?? 0));
-  charts.climate.data.datasets[2].data = series.map((r) => Number(r.dew_point ?? 0));
+  charts.climate.data.datasets[0].data = series.map((r) => r.t);
+  charts.climate.data.datasets[1].data = series.map((r) => r.h);
+  charts.climate.data.datasets[2].data = series.map((r) => r.dp);
   charts.climate.update();
 
   charts.gases.data.labels = labels;
-  charts.gases.data.datasets[0].data = series.map((r) => Number(r.mq_ratio ?? 1));
-  charts.gases.data.datasets[1].data = series.map((r) => Number(r.mq2_ratio ?? 1));
+  charts.gases.data.datasets[0].data = series.map((r) => r.mq1);
+  charts.gases.data.datasets[1].data = series.map((r) => r.mq2);
   charts.gases.update();
 
   charts.ldr.data.labels = labels;
-  charts.ldr.data.datasets[0].data = series.map((r) => Number(r.ldr_pct ?? 0));
-  charts.ldr.data.datasets[1].data = series.map((r) => Number(r.ldr_lux_est ?? 0));
+  charts.ldr.data.datasets[0].data = series.map((r) => r.ldr);
+  charts.ldr.data.datasets[1].data = series.map((r) => r.lux);
   charts.ldr.update();
 
   charts.hardware.data.labels = labels;
-  charts.hardware.data.datasets[0].data = series.map((r) => Number(r.cpu_temp ?? 0));
-  charts.hardware.data.datasets[1].data = series.map((r) => Number(r.wifi_rssi ?? -70));
+  charts.hardware.data.datasets[0].data = series.map((r) => r.cpu);
+  charts.hardware.data.datasets[1].data = series.map((r) => r.rssi);
   charts.hardware.update();
 
   updateScatterChart();
 
   const cur = series[series.length - 1];
-  const comfort = Math.max(0, Math.min(100, Math.round(100 - Math.abs(Number(cur.temperature ?? 25) - 23) * 4)));
-  const mq1Score = Math.max(0, Math.min(100, Math.round((Math.min(1.2, Number(cur.mq_ratio ?? 1)) / 1.2) * 100)));
-  const mq2Score = Math.max(0, Math.min(100, Math.round((Math.min(1.2, Number(cur.mq2_ratio ?? 1)) / 1.2) * 100)));
-  const ldrScore = Math.max(0, Math.min(100, Math.round(Number(cur.ldr_pct ?? 50))));
-  const tiltScore = cur.tilt_active ? 20 : 100;
-  const espScore = Math.max(0, Math.min(100, Math.round((Number(cur.free_heap ?? 170000) / 327680) * 100)));
+  const comfort = Math.max(0, Math.min(100, Math.round(100 - Math.abs(cur.t - 23) * 4)));
+  const mq1Score = Math.max(0, Math.min(100, Math.round((Math.min(1.2, cur.mq1) / 1.2) * 100)));
+  const mq2Score = Math.max(0, Math.min(100, Math.round((Math.min(1.2, cur.mq2) / 1.2) * 100)));
+  const ldrScore = Math.max(0, Math.min(100, Math.round(cur.ldr)));
+  const tiltScore = cur.tilt ? 20 : 100;
+  const espScore = Math.max(0, Math.min(100, Math.round((cur.heap / 327680) * 100)));
 
   charts.radar.data.datasets[0].data = [comfort, mq1Score, mq2Score, ldrScore, tiltScore, espScore];
   charts.radar.update();
@@ -277,23 +314,24 @@ async function pollTelemetry() {
 
     const cur = d.latest;
     if (cur) {
-      const dtStr = new Date(cur.created_at).toLocaleString('pt-BR');
-      document.getElementById('metaInfo').textContent = `${cur.station_id} • ${cur.firmware || 'v6.2'} • Amostra #${cur.sample_seq} • ${dtStr}`;
+      const dtStr = formatSafeDate(cur.created_at ?? cur.ts);
+      const seqNum = cur.sample_seq ?? cur.seq ?? '--';
+      document.getElementById('metaInfo').textContent = `${cur.station_id || 'ATALAIA-03'} • ${cur.firmware || 'v6.2'} • Amostra #${seqNum} • ${dtStr}`;
       document.getElementById('riskBadge').textContent = `RISCO: ${cur.risk_name || 'NORMAL'}`;
 
-      document.getElementById('kTemp').textContent = `${Number(cur.temperature ?? 0).toFixed(1)} °C`;
-      document.getElementById('kTempSub').textContent = `Orvalho: ${Number(cur.dew_point ?? 0).toFixed(1)} °C | Sens: ${Number(cur.heat_index ?? 0).toFixed(1)} °C`;
+      document.getElementById('kTemp').textContent = `${Number(cur.temperature ?? cur.t ?? 0).toFixed(1)} °C`;
+      document.getElementById('kTempSub').textContent = `Orvalho: ${Number(cur.dew_point ?? cur.dp ?? 0).toFixed(1)} °C | Sens: ${Number(cur.heat_index ?? cur.hi ?? 0).toFixed(1)} °C`;
 
-      document.getElementById('kHum').textContent = `${Number(cur.humidity ?? 0).toFixed(1)} %`;
+      document.getElementById('kHum').textContent = `${Number(cur.humidity ?? cur.h ?? 0).toFixed(1)} %`;
       document.getElementById('kHumSub').textContent = `Taxa: ${Number(cur.temp_rate_min ?? 0).toFixed(2)} °C/min`;
 
-      document.getElementById('kMq135').textContent = `${Number(cur.mq_ratio ?? 0).toFixed(3)} Rs/R0`;
+      document.getElementById('kMq135').textContent = `${Number(cur.mq_ratio ?? cur.mq_r ?? 0).toFixed(3)} Rs/R0`;
       document.getElementById('kMq135Sub').textContent = `Est: ${Number(cur.mq_ppm_est ?? 0).toFixed(0)} PPM | ADC: ${cur.mq_raw ?? 0}`;
 
-      document.getElementById('kMq2').textContent = `${Number(cur.mq2_ratio ?? 0).toFixed(3)} Rs/R0`;
+      document.getElementById('kMq2').textContent = `${Number(cur.mq2_ratio ?? cur.mq2_r ?? 0).toFixed(3)} Rs/R0`;
       document.getElementById('kMq2Sub').textContent = `GLP/Fumaça: ${Number(cur.mq2_ppm_est ?? 0).toFixed(0)} PPM | ADC: ${cur.mq2_raw ?? 0}`;
 
-      document.getElementById('kLdr').textContent = `${Number(cur.ldr_pct ?? 0).toFixed(1)} %`;
+      document.getElementById('kLdr').textContent = `${Number(cur.ldr_pct ?? cur.ldr ?? 0).toFixed(1)} %`;
       document.getElementById('kLdrSub').textContent = `~${Number(cur.ldr_lux_est ?? 0).toFixed(0)} lux | ${Number(cur.ldr_voltage ?? 0).toFixed(2)} V (ADC ${cur.ldr_raw ?? 0})`;
 
       document.getElementById('kTilt').textContent = cur.tilt_active ? 'ALARME 3.5s!' : (cur.tilt_logic ? 'LOW (1)' : 'HIGH (0)');
@@ -303,7 +341,7 @@ async function pollTelemetry() {
       document.getElementById('kServoSub').textContent = `Buzzer D14: ${cur.buzzer_muted ? 'SILENCIADO' : 'ATIVO'}`;
 
       document.getElementById('kHeap').textContent = `${Math.round(Number(cur.free_heap ?? 0) / 1024)} KB`;
-      document.getElementById('kCpu').textContent = `CPU: ${Number(cur.cpu_temp ?? 0).toFixed(1)} °C | RSSI: ${cur.wifi_rssi ?? '--'} dBm`;
+      document.getElementById('kCpu').textContent = `CPU: ${Number(cur.cpu_temp ?? cur.cpu ?? 0).toFixed(1)} °C | RSSI: ${cur.wifi_rssi ?? cur.rssi ?? '--'} dBm`;
 
       if (cur.location_place || cur.location_city) {
         document.getElementById('locInfo').textContent = `Localização: ${cur.location_place || cur.location_city}`;
@@ -317,8 +355,8 @@ async function pollTelemetry() {
     if (Array.isArray(d.events)) {
       document.getElementById('eventsBody').innerHTML = d.events.map((e) => `
         <tr>
-          <td>#${e.device_event_id || e.id}</td>
-          <td>${new Date(e.created_at).toLocaleTimeString('pt-BR')}</td>
+          <td>#${e.device_event_id || e.id || '-'}</td>
+          <td>${formatSafeTime(e.created_at, e.id || '-')}</td>
           <td>${e.category || '-'}</td>
           <td><strong>${e.severity || 'INFO'}</strong></td>
           <td>${e.source || '-'}</td>

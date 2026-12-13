@@ -561,6 +561,71 @@ static float updateThermalRate(float tempC, uint32_t upSec) {
   return ((tempHistory[tempHistoryCount - 1].temp - tempHistory[0].temp) / (float)dt) * 60.0f;
 }
 
+void updateFastOfflineTelemetryNonBlocking() {
+  static unsigned long lastFastMs = 0;
+  unsigned long now = millis();
+  // Cadencia segura: 250 ms (4 Hz) para ADC1 (LDR D35, MQ135 D34, MQ2 D32) + DHT22 cacheado (2.2s)
+  if ((now - lastFastMs) < 250UL) return;
+  lastFastMs = now;
+
+  float t = lastValidTemp;
+  float h = lastValidHum;
+  if ((now - lastDhtReadMs) >= DHT_MIN_READ_INTERVAL_MS) {
+    readDhtNonBlockingSafe(t, h);
+  }
+
+  Mq135Reading mq = readMq135Detailed(t, h);
+  Mq135Reading mq2 = readMq2Detailed(t, h);
+  LdrReading ldr = readLdrDetailed();
+
+  currentData.uptime_sec    = now / 1000UL;
+  currentData.temperature   = t;
+  currentData.humidity      = h;
+  currentData.heat_index    = calculateHeatIndex(t, h);
+  currentData.dew_point     = calculateDewPoint(t, h);
+  currentData.mq135_raw     = mq.rawAdc;
+  currentData.mq135_voltage = mq.voltagePin;
+  currentData.mq135_rs_kohm = mq.rsKohm;
+  currentData.mq135_ratio   = mq.rsR0Ratio;
+  currentData.mq135_ppm_est = mq.ppmEstimate;
+  currentData.mq2_raw       = mq2.rawAdc;
+  currentData.mq2_voltage   = mq2.voltagePin;
+  currentData.mq2_rs_kohm   = mq2.rsKohm;
+  currentData.mq2_ratio     = mq2.rsR0Ratio;
+  currentData.mq2_ppm_est   = mq2.ppmEstimate;
+  currentData.ldr_raw       = ldr.rawAdc;
+  currentData.ldr_voltage   = ldr.voltagePin;
+  currentData.ldr_pct       = ldr.lightPct;
+  currentData.ldr_lux_est   = ldr.luxEstimate;
+  currentData.servo_angle   = getServoAngle();
+  currentData.free_heap     = ESP.getFreeHeap();
+
+  Serial.printf("USB_JSON_FAST:{\"uptime_ms\":%lu,\"temperature\":%.2f,\"humidity\":%.2f,\"dew_point\":%.2f,\"mq_raw\":%ld,\"mq_voltage\":%.3f,\"mq_ratio\":%.3f,\"mq_ppm_est\":%.1f,\"mq2_raw\":%ld,\"mq2_voltage\":%.3f,\"mq2_ratio\":%.3f,\"mq2_ppm_est\":%.1f,\"ldr_raw\":%ld,\"ldr_voltage\":%.3f,\"ldr_kohm\":%.2f,\"ldr_pct\":%.1f,\"ldr_lux_est\":%.1f,\"tilt_logic\":%d,\"tilt_active\":%d,\"tilt_events\":%lu,\"servo_angle\":%u,\"free_heap\":%lu,\"risk_name\":\"%s\"}\n",
+                (unsigned long)now,
+                currentData.temperature,
+                currentData.humidity,
+                currentData.dew_point,
+                (long)currentData.mq135_raw,
+                currentData.mq135_voltage,
+                currentData.mq135_ratio,
+                currentData.mq135_ppm_est,
+                (long)currentData.mq2_raw,
+                currentData.mq2_voltage,
+                currentData.mq2_ratio,
+                currentData.mq2_ppm_est,
+                (long)currentData.ldr_raw,
+                currentData.ldr_voltage,
+                ldr.resistanceKohm,
+                currentData.ldr_pct,
+                currentData.ldr_lux_est,
+                (int)lastStableTiltLogic,
+                (int)currentData.tilt_state,
+                (unsigned long)tiltEventCount,
+                (unsigned int)getServoAngle(),
+                (unsigned long)currentData.free_heap,
+                getRiskLevelName((RiskLevel)currentData.risk_level));
+}
+
 void executePeriodicSampling10s() {
   unsigned long now = millis();
   uint32_t upSec = now / 1000UL;

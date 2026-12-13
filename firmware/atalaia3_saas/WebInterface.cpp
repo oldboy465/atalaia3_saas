@@ -805,6 +805,31 @@ void initWebInterface() {
 
   server.on("/api/auth/login", HTTP_POST, handleApiLogin);
   server.on("/api/auth/logout", HTTP_POST, handleApiLogout);
+  server.on("/api/fast", HTTP_GET, []() {
+    String j = "{";
+    j += "\"uptime_ms\":" + String(millis()) + ",";
+    j += "\"temperature\":" + String(currentData.temperature, 2) + ",";
+    j += "\"humidity\":" + String(currentData.humidity, 2) + ",";
+    j += "\"dew_point\":" + String(currentData.dew_point, 2) + ",";
+    j += "\"mq_raw\":" + String(currentData.mq135_raw) + ",";
+    j += "\"mq_voltage\":" + String(currentData.mq135_voltage, 3) + ",";
+    j += "\"mq_ratio\":" + String(currentData.mq135_ratio, 3) + ",";
+    j += "\"mq_ppm_est\":" + String(currentData.mq135_ppm_est, 1) + ",";
+    j += "\"mq2_raw\":" + String(currentData.mq2_raw) + ",";
+    j += "\"mq2_voltage\":" + String(currentData.mq2_voltage, 3) + ",";
+    j += "\"mq2_ratio\":" + String(currentData.mq2_ratio, 3) + ",";
+    j += "\"mq2_ppm_est\":" + String(currentData.mq2_ppm_est, 1) + ",";
+    j += "\"ldr_raw\":" + String(currentData.ldr_raw) + ",";
+    j += "\"ldr_voltage\":" + String(currentData.ldr_voltage, 3) + ",";
+    j += "\"ldr_pct\":" + String(currentData.ldr_pct, 1) + ",";
+    j += "\"ldr_lux_est\":" + String(currentData.ldr_lux_est, 1) + ",";
+    j += "\"tilt_active\":" + String(currentData.tilt_state) + ",";
+    j += "\"servo_angle\":" + String(getServoAngle()) + ",";
+    j += "\"free_heap\":" + String(ESP.getFreeHeap()) + ",";
+    j += "\"risk_name\":\"" + String(getRiskLevelName((RiskLevel)currentData.risk_level)) + "\"";
+    j += "}";
+    sendJson(200, j);
+  });
   server.on("/api/telemetry", HTTP_GET, handleApiTelemetry);
   server.on("/api/analytics", HTTP_GET, handleApiAnalytics);
   server.on("/api/series", HTTP_GET, handleApiSeries);

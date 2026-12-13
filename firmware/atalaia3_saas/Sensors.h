@@ -43,6 +43,7 @@ struct TiltMonitorState {
 
 void initSensors();
 void updateFastTiltMonitorNonBlocking();
+void updateFastOfflineTelemetryNonBlocking();
 void executePeriodicSampling10s();
 
 // Controles e consultas do DHT (D4)
