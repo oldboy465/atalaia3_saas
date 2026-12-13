@@ -74,14 +74,14 @@ public:
       }
     }
 
-    // 2B. Avaliação de Gases Inflamáveis / Fumaça (MQ-2 no D35)
+    // 2B. Avaliação de Gases Inflamáveis / Fumaça (MQ-2 no D32)
     if (in.mqWarmupComplete && in.mq2Health != SENSOR_FAIL) {
       if (in.mq2Ratio <= 0.32f || in.mq2PpmEst >= sysCfg.mq2AlertThresholdPpm) {
         return {
           CLS_ALTERACAO_GASES,
           RISK_CRITICO,
           "GAS_INFLAMAVEL_MQ2_CRITICO",
-          "Concentracao elevada de gas inflamavel/fumaca detectada pelo MQ-2 (D35).",
+          "Concentracao elevada de gas inflamavel/fumaca detectada pelo MQ-2 (D32).",
           "#ef4444"
         };
       }
@@ -90,7 +90,7 @@ public:
           CLS_ALTERACAO_GASES,
           RISK_ALERTA,
           "GAS_INFLAMAVEL_MQ2_ALERTA",
-          "Desvio significativo de gases combustiveis/fumaca no MQ-2 (D35).",
+          "Desvio significativo de gases combustiveis/fumaca no MQ-2 (D32).",
           "#f97316"
         };
       }

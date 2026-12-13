@@ -9,13 +9,22 @@
 
 struct Mq135Reading {
   int32_t rawAdc;
-  float   voltagePin;     // Tensão estimada no pino D34 (<= 3.3V)
-  float   voltageSensor;  // Tensão estimada antes do divisor resistivo
+  float   voltagePin;     // Tensão no pino ADC1 (<= 3.3V)
+  float   voltageSensor;  // Tensão reconstituída pelo divisor 1.603f
   float   rsKohm;         // Resistência estimada do elemento sensor
   float   rsR0Ratio;      // Razão Rs / R0
   float   ppmEstimate;    // Estimativa experimental (não certificada)
   bool    calibrated;
   bool    warmedUp;
+  uint8_t healthState;
+};
+
+struct LdrReading {
+  int32_t rawAdc;
+  float   voltagePin;     // Tensão no pino D35 (0.0 a 3.3V)
+  float   resistanceKohm; // Resistência estimada do LDR (divisor 10k para GND)
+  float   lightPct;       // Luminosidade relativa (0 a 100%)
+  float   luxEstimate;    // Estimativa relativa em lux
   uint8_t healthState;
 };
 
@@ -41,9 +50,10 @@ const char* getDhtTypeLabel();
 uint8_t getActiveDhtModel();
 bool setDhtModelConfig(uint8_t model, bool lockModel);
 
-// Controles e consultas do MQ-135 (D34) e MQ-2 (D35)
+// Controles e consultas do MQ-135 (D34), MQ-2 (D32) e LDR (D35)
 Mq135Reading readMq135Detailed(float tempC, float humPct);
 Mq135Reading readMq2Detailed(float tempC, float humPct);
+LdrReading readLdrDetailed();
 bool calibrateMq135CleanAir(float knownCleanAirRatio = 1.0f);
 bool calibrateMq2CleanAir(float knownCleanAirRatio = 1.0f);
 float getMq135BaselineRatio();

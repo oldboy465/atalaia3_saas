@@ -19,13 +19,13 @@ static unsigned long tempMuteEndMs     = 0;
 // Feedback curto não-bloqueante de coleta
 static unsigned long shortBeepEndMs    = 0;
 
-// Estado do Servo Motor SG90 (D13 - Timer 2 exclusivo)
-static uint8_t       currentServoAngle = 90;
-static bool          servoSweepActive  = false;
-static unsigned long servoSweepEndMs   = 0;
-static unsigned long lastServoStepMs   = 0;
-static unsigned long servoHoldUntilMs  = 0;
-static int           servoSweepDir     = 15;
+// Estado do Servo Motor SG90 (D13 - LEDC Ch 4 exclusivo, 14 bits @ 50 Hz)
+static uint8_t       currentServoAngle  = 90;
+static uint32_t      currentServoPulseUs = 1475;
+static bool          servoSweepActive   = false;
+static unsigned long servoSweepEndMs    = 0;
+static unsigned long lastServoStepMs    = 0;
+static int           servoSweepDir      = 15;
 
 // Estado físico atual dos 3 LEDs (para telemetria actuators_mask)
 static uint8_t currentGreenPwm = 0;
@@ -85,8 +85,12 @@ static void setBuzzerRaw(bool on) {
 }
 
 static void writeServoPulseUs(uint32_t pulseUs) {
-  uint32_t clampedUs = constrain(pulseUs, (uint32_t)SERVO_MIN_US, (uint32_t)SERVO_MAX_US);
-  uint32_t duty = (clampedUs * 65535UL) / 20000UL;
+  int32_t adjusted = (int32_t)pulseUs + (int32_t)sysCfg.servoTrimUs;
+  uint32_t clampedUs = (uint32_t)constrain(adjusted, (int32_t)500, (int32_t)2500);
+  currentServoPulseUs = clampedUs;
+  // 14-bit resolution (max 16383) @ 50 Hz (periodo 20000 us) -> totalmente suportado pelo hardware ESP32
+  const uint32_t maxDuty = (1UL << PWM_RES_SERVO_BITS) - 1UL;
+  uint32_t duty = (clampedUs * maxDuty) / 20000UL;
 #if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)
   ledcWrite(PIN_SERVO_SG90, duty);
 #else
@@ -98,16 +102,27 @@ void setServoAngle(uint8_t angle, bool logEvt) {
   uint8_t safeAngle = (uint8_t)constrain((int)angle, 0, 180);
   currentServoAngle = safeAngle;
   servoSweepActive = false;
-  servoHoldUntilMs = millis() + 650UL;
   uint32_t pulseUs = SERVO_MIN_US + (((uint32_t)safeAngle * (SERVO_MAX_US - SERVO_MIN_US)) / 180UL);
   writeServoPulseUs(pulseUs);
   if (logEvt) {
-    logSystemEvent(EVT_SYSTEM, 0, "Servo SG90 (D13) posicionado em " + String(safeAngle) + " graus.", "SERVO");
+    logSystemEvent(EVT_SYSTEM, 0,
+                   "Servo SG90 (D13) posicionado em " + String(safeAngle) + " graus (" + String(currentServoPulseUs) + " us).",
+                   "SERVO");
   }
 }
 
 uint8_t getServoAngle() {
   return currentServoAngle;
+}
+
+uint32_t getServoLastPulseUs() {
+  return currentServoPulseUs;
+}
+
+void setServoTrimUs(int16_t trimUs) {
+  sysCfg.servoTrimUs = (int16_t)constrain((int)trimUs, -250, 250);
+  setServoAngle(currentServoAngle, false);
+  logSystemEvent(EVT_SYSTEM, 0, "Trim do Servo SG90 (D13) ajustado para " + String(sysCfg.servoTrimUs) + " us.", "SERVO");
 }
 
 void triggerServoSweepTest(uint32_t durationMs) {
@@ -425,16 +440,16 @@ void updateActuatorsNonBlocking() {
     if (now >= servoSweepEndMs) {
       servoSweepActive = false;
       setServoAngle(sysCfg.servoDefaultAngle > 180 ? 90 : sysCfg.servoDefaultAngle, false);
-    } else if (now - lastServoStepMs >= 160UL) {
+    } else if (now - lastServoStepMs >= 180UL) {
       lastServoStepMs = now;
       int nextAng = (int)currentServoAngle + servoSweepDir;
       if (nextAng >= 170) { nextAng = 170; servoSweepDir = -20; }
       if (nextAng <= 10)  { nextAng = 10;  servoSweepDir = 20; }
-      setServoAngle((uint8_t)nextAng, false);
+      uint8_t safeAng = (uint8_t)constrain(nextAng, 0, 180);
+      currentServoAngle = safeAng;
+      uint32_t pUs = SERVO_MIN_US + (((uint32_t)safeAng * (SERVO_MAX_US - SERVO_MIN_US)) / 180UL);
+      writeServoPulseUs(pUs);
     }
-  } else if (servoHoldUntilMs > 0 && now < servoHoldUntilMs) {
-    uint32_t pulseUs = SERVO_MIN_US + (((uint32_t)currentServoAngle * (SERVO_MAX_US - SERVO_MIN_US)) / 180UL);
-    writeServoPulseUs(pulseUs);
   } else if (sysCfg.servoAutoAlertSweep && criticalOrAlert) {
     if (now - lastServoStepMs >= 320UL) {
       lastServoStepMs = now;

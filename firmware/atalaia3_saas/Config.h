@@ -32,6 +32,9 @@
 #ifndef D27
   #define D27 27
 #endif
+#ifndef D32
+  #define D32 32
+#endif
 #ifndef D34
   #define D34 34
 #endif
@@ -40,16 +43,17 @@
 #endif
 
 #define STATION_ID_DEFAULT        "ATALAIA-03"
-#define FIRMWARE_VERSION_STR      "6.0.0-SAAS"
+#define FIRMWARE_VERSION_STR      "6.2.0-SAAS"
 #define SAMPLE_INTERVAL_MS        10000UL
 #define SAMPLE_INTERVAL_SEC       10U
 #define TILT_ALARM_DURATION_MS    3500UL
 #define TILT_COOLDOWN_MS          8000UL
 
-// Pinagem original preservada
+// Pinagem Dxx consolidada (ADC1 compativel com Wi-Fi ativo)
 #define PIN_DHT                   D4
 #define PIN_MQ135_AO              D34
-#define PIN_MQ2_AO                D35
+#define PIN_MQ2_AO                D32
+#define PIN_LDR_AO                D35
 #define PIN_SERVO_SG90            D13
 #define PIN_TILT_SW               D23
 #define PIN_BUZZER_5V             D14
@@ -65,15 +69,17 @@
 #define TILT_DEFAULT_DEBOUNCE_MS    350UL
 #define TILT_DEFAULT_STABILIZE_MS   4000UL
 
-#define MQ135_VOLTAGE_DIVIDER_RATIO 2.0f
+// Divisor resistivo: 6,03 kOhm (4k7 + 1k + 330R) serie / 10 kOhm GND -> fator 1.603f
+#define MQ135_VOLTAGE_DIVIDER_RATIO 1.603f
 #define MQ135_ADC_MAX               4095.0f
 #define MQ135_ADC_VREF              3.3f
 #define MQ135_VCC_SENSOR            5.0f
 #define MQ135_RL_KOHM               10.0f
-#define MQ135_RO_DEFAULT_KOHM       3.6f
-#define MQ2_VOLTAGE_DIVIDER_RATIO   2.0f
-#define MQ2_RL_KOHM                 5.0f
-#define MQ2_RO_DEFAULT_KOHM         9.8f
+#define MQ135_RO_DEFAULT_KOHM       14.5f
+#define MQ2_VOLTAGE_DIVIDER_RATIO   1.603f
+#define MQ2_RL_KOHM                 10.0f
+#define MQ2_RO_DEFAULT_KOHM         11.5f
+#define LDR_SERIES_RESISTOR_KOHM    10.0f
 #define GAS_PPM_MIN_ALLOWED         10.0f
 #define GAS_PPM_MAX_ALLOWED         5000.0f
 #define GAS_HYSTERESIS_DEFAULT      45.0f
@@ -89,7 +95,7 @@
 #define PWM_FREQ_LED                5000
 #define PWM_RES_BITS                8
 #define PWM_FREQ_SERVO              50
-#define PWM_RES_SERVO_BITS          16
+#define PWM_RES_SERVO_BITS          14
 #define SERVO_MIN_US                550
 #define SERVO_MAX_US                2400
 
@@ -252,6 +258,12 @@ struct __attribute__((packed)) SensorData {
   uint8_t  mq2_state;
   uint8_t  servo_angle;
 
+  int32_t  ldr_raw;
+  float    ldr_voltage;
+  float    ldr_pct;
+  float    ldr_lux_est;
+  uint8_t  ldr_state;
+
   float    cpu_temp;
   uint32_t free_heap;
   int8_t   wifi_rssi;
@@ -314,6 +326,7 @@ struct SystemConfig {
   float    mq2AlertThresholdPpm;
   uint8_t  servoDefaultAngle;
   bool     servoAutoAlertSweep;
+  int16_t  servoTrimUs;
 
   float    tempAttentionC;
   float    tempAlertC;

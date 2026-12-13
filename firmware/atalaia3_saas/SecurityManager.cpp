@@ -1,5 +1,6 @@
 #include "SecurityManager.h"
 #include "EventManager.h"
+#include "Sensors.h"
 #include <LittleFS.h>
 #include <ArduinoJson.h>
 
@@ -138,6 +139,8 @@ void processSerialProvisioning() {
     saveSecretsToFlash();
     revokeAllWebSessions();
     Serial.println("[SEC] Credenciais restauradas.");
+  } else if (line == "GET_TELEMETRY") {
+    executePeriodicSampling10s();
   } else if (line == "PROV_STATUS") {
     Serial.printf("[SEC] SaaS Provisionado: %s | Endpoint: %s | KeyLen: %u\n",
                   secrets.isProvisioned ? "SIM" : "NAO",

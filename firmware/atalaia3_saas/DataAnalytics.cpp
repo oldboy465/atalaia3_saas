@@ -19,6 +19,8 @@ static float extractVariableValue(const SensorData& s, AnalyticsVariable var) {
     case VAR_MQ2_RAW:     return (float)s.mq2_raw;
     case VAR_MQ2_RATIO:   return s.mq2_ratio;
     case VAR_MQ2_EST:     return s.mq2_ppm_est;
+    case VAR_LDR_PCT:     return s.ldr_pct;
+    case VAR_LDR_RAW:     return (float)s.ldr_raw;
     default:              return s.temperature;
   }
 }
@@ -33,6 +35,9 @@ static bool isSampleValidForVar(const SensorData& s, AnalyticsVariable var) {
   }
   if (var == VAR_MQ2_RAW || var == VAR_MQ2_RATIO || var == VAR_MQ2_EST) {
     return (s.mq2_state != SENSOR_FAIL && s.mq2_raw >= 0 && s.mq2_raw <= 4095);
+  }
+  if (var == VAR_LDR_PCT || var == VAR_LDR_RAW) {
+    return (s.ldr_raw >= 0 && s.ldr_raw <= 4095);
   }
   return (s.data_quality != DATA_INVALID && !isnan(s.temperature) && !isnan(s.humidity));
 }

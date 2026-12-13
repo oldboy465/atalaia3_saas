@@ -18,7 +18,9 @@ enum AnalyticsVariable {
   VAR_CPU_TEMP    = 7,
   VAR_MQ2_RAW     = 8,
   VAR_MQ2_RATIO   = 9,
-  VAR_MQ2_EST     = 10
+  VAR_MQ2_EST     = 10,
+  VAR_LDR_PCT     = 11,
+  VAR_LDR_RAW     = 12
 };
 
 struct DescriptiveStats {

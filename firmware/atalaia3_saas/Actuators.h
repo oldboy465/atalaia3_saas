@@ -25,9 +25,11 @@ void triggerBlueTelegramBlink(uint16_t durationMs = 220);
 // Feedback curto de coleta (não-bloqueante)
 void triggerCollectionBeepNonBlocking();
 
-// Controle do Servo Motor SG90 (Pino D13)
+// Controle do Servo Motor SG90 (Pino D13 - LEDC 14-bit @ 50 Hz)
 void setServoAngle(uint8_t angle, bool logEvt = true);
 uint8_t getServoAngle();
+uint32_t getServoLastPulseUs();
+void setServoTrimUs(int16_t trimUs);
 void triggerServoSweepTest(uint32_t durationMs = 3000);
 void setServoAutoAlertEnabled(bool enabled);
 

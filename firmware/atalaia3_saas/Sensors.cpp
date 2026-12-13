@@ -107,6 +107,8 @@ void initSensors() {
   pinMode(PIN_MQ135_AO, INPUT);
   analogSetPinAttenuation(PIN_MQ2_AO, ADC_11db);
   pinMode(PIN_MQ2_AO, INPUT);
+  analogSetPinAttenuation(PIN_LDR_AO, ADC_11db);
+  pinMode(PIN_LDR_AO, INPUT);
 
   activeDhtModel = (sysCfg.dhtModel == 11 || sysCfg.dhtModel == DHT11) ? DHT11 : DHT22;
   dht11Driver.begin();
@@ -134,7 +136,7 @@ void initSensors() {
 
   logSystemEvent(EVT_SENSOR, 0,
                  String("Sensores inicializados: DHT=") + getDhtTypeLabel() +
-                 " (D4), MQ135=D34, MQ2=D35, SW520D=D23, SG90=D13, BUZZER=D14.",
+                 " (D4), MQ135=D34, MQ2=D32, LDR=D35, SW520D=D23, SG90=D13, BUZZER=D14.",
                  "SENSORS");
 }
 
@@ -346,8 +348,48 @@ bool calibrateMq2CleanAir(float knownCleanAirRatio) {
   sysCfg.mq2R0Kohm     = r.rsKohm / ratio;
   sysCfg.mq2Calibrated = true;
   saveSystemConfig();
-  logSystemEvent(EVT_SENSOR, 0, "MQ-2 (D35) calibrado: R0=" + String(sysCfg.mq2R0Kohm, 2) + " kOhm.", "MQ2");
+  logSystemEvent(EVT_SENSOR, 0, "MQ-2 (D32) calibrado: R0=" + String(sysCfg.mq2R0Kohm, 2) + " kOhm.", "MQ2");
   return true;
+}
+
+LdrReading readLdrDetailed() {
+  LdrReading r;
+  memset(&r, 0, sizeof(LdrReading));
+
+  const int N = 12;
+  int vals[N];
+  for (int i = 0; i < N; i++) {
+    vals[i] = analogRead(PIN_LDR_AO);
+  }
+  for (int i = 0; i < N - 1; i++) {
+    for (int j = i + 1; j < N; j++) {
+      if (vals[j] < vals[i]) {
+        int tmp = vals[i];
+        vals[i] = vals[j];
+        vals[j] = tmp;
+      }
+    }
+  }
+  long sum = 0;
+  for (int i = 2; i < N - 2; i++) sum += vals[i];
+  r.rawAdc = (int32_t)(sum / (N - 4));
+
+  float vPin = ((float)constrain(r.rawAdc, 0, 4095) / MQ135_ADC_MAX) * MQ135_ADC_VREF;
+  r.voltagePin = constrain(vPin, 0.0f, MQ135_ADC_VREF);
+
+  // Topologia: 3V3 -> LDR -> NO (D35) -> 10 kOhm -> GND
+  // Mais luz = menor resistencia LDR = maior tensao no pino D35
+  float vSafe = constrain(r.voltagePin, 0.01f, MQ135_ADC_VREF - 0.01f);
+  r.resistanceKohm = LDR_SERIES_RESISTOR_KOHM * ((MQ135_ADC_VREF - vSafe) / vSafe);
+
+  float pct = (r.voltagePin / MQ135_ADC_VREF) * 100.0f;
+  r.lightPct = constrain(pct, 0.0f, 100.0f);
+
+  // Estimativa relativa em lux (curva gamma empirica para LDR 10k)
+  float rRatio = constrain(10.0f / max(0.05f, r.resistanceKohm), 0.01f, 100.0f);
+  r.luxEstimate = constrain(120.0f * pow(rRatio, 1.35f), 0.0f, 10000.0f);
+  r.healthState = SENSOR_OK;
+  return r;
 }
 
 float getMq135BaselineRatio() {
@@ -532,13 +574,14 @@ void executePeriodicSampling10s() {
 
   Mq135Reading mq = readMq135Detailed(t, h);
   Mq135Reading mq2 = readMq2Detailed(t, h);
+  LdrReading ldr = readLdrDetailed();
 
   if (mq2.warmedUp && mq2.healthState == SENSOR_OK) {
     if (!mq2BaselineInitialized) {
       mq2BaselineRatio = mq2.rsR0Ratio;
       mq2BaselineInitialized = true;
-    } else if (currentData.risk_level == RISK_NORMAL) {
-      mq2BaselineRatio = (0.05f * mq2.rsR0Ratio) + (0.95f * mq2BaselineRatio);
+    } else if (mq2.rsR0Ratio >= 0.65f) {
+      mq2BaselineRatio = (0.04f * mq2.rsR0Ratio) + (0.96f * mq2BaselineRatio);
     }
   }
 
@@ -546,10 +589,8 @@ void executePeriodicSampling10s() {
     if (!mqBaselineInitialized) {
       mqBaselineRatio     = mq.rsR0Ratio;
       mqBaselineInitialized = true;
-    } else {
-      if (currentData.risk_level == RISK_NORMAL) {
-        mqBaselineRatio = (0.05f * mq.rsR0Ratio) + (0.95f * mqBaselineRatio);
-      }
+    } else if (mq.rsR0Ratio >= 0.65f) {
+      mqBaselineRatio = (0.04f * mq.rsR0Ratio) + (0.96f * mqBaselineRatio);
     }
   }
 
@@ -655,6 +696,11 @@ void executePeriodicSampling10s() {
   s.mq2_ppm_est      = mq2.ppmEstimate;
   s.mq2_state        = mq2.healthState;
   s.servo_angle      = getServoAngle();
+  s.ldr_raw          = ldr.rawAdc;
+  s.ldr_voltage      = ldr.voltagePin;
+  s.ldr_pct          = ldr.lightPct;
+  s.ldr_lux_est      = ldr.luxEstimate;
+  s.ldr_state        = ldr.healthState;
   s.cpu_temp         = sysH.cpuTemperature;
   s.free_heap        = sysH.freeHeap;
   s.wifi_rssi        = sysH.wifiRssi;
@@ -677,4 +723,38 @@ void executePeriodicSampling10s() {
   s.sample_seq = ringMeta.next_sample_seq;
   currentData = s;
   appendSampleToStorage(s);
+
+  Serial.printf("USB_JSON:{\"sample_seq\":%lu,\"uptime_sec\":%lu,\"temperature\":%.2f,\"humidity\":%.2f,\"mq_raw\":%ld,\"mq_voltage\":%.3f,\"mq_rs_kohm\":%.2f,\"mq_ratio\":%.3f,\"mq_ppm_est\":%.1f,\"mq2_raw\":%ld,\"mq2_voltage\":%.3f,\"mq2_rs_kohm\":%.2f,\"mq2_ratio\":%.3f,\"mq2_ppm_est\":%.1f,\"ldr_raw\":%ld,\"ldr_voltage\":%.3f,\"ldr_pct\":%.1f,\"ldr_lux_est\":%.1f,\"tilt_logic\":%d,\"tilt_active\":%d,\"tilt_events\":%lu,\"tilt_armed\":%d,\"tilt_sound\":%d,\"collection_beep\":%d,\"night_mute\":%d,\"buzzer_muted\":%d,\"servo_angle\":%u,\"cpu_temp\":%.1f,\"free_heap\":%lu,\"wifi_rssi\":%d,\"risk_name\":\"%s\",\"classifier\":\"%s\"}\n",
+                (unsigned long)currentData.sample_seq,
+                (unsigned long)currentData.uptime_sec,
+                currentData.temperature,
+                currentData.humidity,
+                (long)currentData.mq135_raw,
+                currentData.mq135_voltage,
+                currentData.mq135_rs_kohm,
+                currentData.mq135_ratio,
+                currentData.mq135_ppm_est,
+                (long)currentData.mq2_raw,
+                currentData.mq2_voltage,
+                currentData.mq2_rs_kohm,
+                currentData.mq2_ratio,
+                currentData.mq2_ppm_est,
+                (long)currentData.ldr_raw,
+                currentData.ldr_voltage,
+                currentData.ldr_pct,
+                currentData.ldr_lux_est,
+                (int)lastStableTiltLogic,
+                (int)currentData.tilt_state,
+                (unsigned long)tiltEventCount,
+                (int)sysCfg.tiltAlarmArmed,
+                (int)sysCfg.tiltSoundEnabled,
+                (int)sysCfg.collectionBeepEnabled,
+                (int)sysCfg.nightMuteEnabled,
+                (int)isBuzzerSilenced(),
+                (unsigned int)getServoAngle(),
+                currentData.cpu_temp,
+                (unsigned long)currentData.free_heap,
+                (int)currentData.wifi_rssi,
+                getRiskLevelName((RiskLevel)currentData.risk_level),
+                AtalaiaModel::getStateName((ClassifierState)currentData.classifier_state));
 }

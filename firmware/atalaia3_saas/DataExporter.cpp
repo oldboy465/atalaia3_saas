@@ -66,6 +66,10 @@ void streamJsonExportToHttp(uint32_t windowSeconds, int maxRecords) {
       row += "\"mq_rs\":" + String(s.mq135_rs_kohm, 2) + ",";
       row += "\"mq_ratio\":" + String(s.mq135_ratio, 3) + ",";
       row += "\"mq_est\":" + String(s.mq135_ppm_est, 1) + ",";
+      row += "\"mq2_ratio\":" + String(s.mq2_ratio, 3) + ",";
+      row += "\"mq2_est\":" + String(s.mq2_ppm_est, 1) + ",";
+      row += "\"ldr_raw\":" + String(s.ldr_raw) + ",";
+      row += "\"ldr_pct\":" + String(s.ldr_pct, 1) + ",";
       row += "\"cpu_t\":" + String(s.cpu_temp, 1) + ",";
       row += "\"heap\":" + String(s.free_heap) + ",";
       row += "\"rssi\":" + String(s.wifi_rssi) + ",";

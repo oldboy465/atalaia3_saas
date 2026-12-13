@@ -402,7 +402,13 @@ static void handleApiTelemetry() {
   doc["mq2_ppm_est"]    = currentData.mq2_ppm_est;
   doc["mq2_cal"]        = sysCfg.mq2Calibrated;
   doc["servo_angle"]    = getServoAngle();
+  doc["servo_pulse_us"] = getServoLastPulseUs();
+  doc["servo_trim_us"]  = sysCfg.servoTrimUs;
   doc["servo_auto"]     = sysCfg.servoAutoAlertSweep;
+  doc["ldr_raw"]        = currentData.ldr_raw;
+  doc["ldr_voltage"]    = currentData.ldr_voltage;
+  doc["ldr_pct"]        = currentData.ldr_pct;
+  doc["ldr_lux_est"]    = currentData.ldr_lux_est;
 
   doc["tilt_active"]    = tm.active;
   doc["tilt_logic"]     = tm.rawLogicState;
@@ -501,7 +507,7 @@ static void handleApiTelemetry() {
 static void handleApiAnalytics() {
   uint32_t winSec = server.hasArg("window") ? (uint32_t)server.arg("window").toInt() : 3600U;
   int varIdx = server.hasArg("var") ? server.arg("var").toInt() : 0;
-  AnalyticsVariable var = (AnalyticsVariable)constrain(varIdx, 0, 10);
+  AnalyticsVariable var = (AnalyticsVariable)constrain(varIdx, 0, 12);
 
   DescriptiveStats st = computeDescriptiveStats(var, winSec);
   TimeSeriesMetrics ts = computeTimeSeriesMetrics(var, winSec);
@@ -577,6 +583,8 @@ static void handleApiSeries() {
       o["mq2_r"]= buf[i].mq2_ratio;
       o["mq2_e"]= buf[i].mq2_ppm_est;
       o["srv"]  = buf[i].servo_angle;
+      o["ldr"]  = buf[i].ldr_pct;
+      o["ldr_v"]= buf[i].ldr_voltage;
       o["dp"]   = buf[i].dew_point;
       o["hi"]   = buf[i].heat_index;
       o["tilt"] = buf[i].tilt_state;
@@ -817,6 +825,12 @@ void initWebInterface() {
       setServoAutoAlertEnabled(en);
       saveSystemConfig();
       sendJson(200, "{\"ok\":true,\"message\":\"Modo automatico SG90 atualizado\"}");
+      return;
+    }
+    if (server.hasArg("trim_us")) {
+      setServoTrimUs((int16_t)server.arg("trim_us").toInt());
+      saveSystemConfig();
+      sendJson(200, "{\"ok\":true,\"message\":\"Trim Servo SG90 (D13) atualizado\"}");
       return;
     }
     uint8_t ang = (uint8_t)constrain(server.arg("angle").toInt(), 0, 180);

@@ -64,6 +64,9 @@ static void executeCloudCommands(JsonArray cmds) {
       } else if (cmd["auto_alert"].is<bool>()) {
         setServoAutoAlertEnabled(cmd["auto_alert"].as<bool>());
         saveSystemConfig();
+      } else if (cmd["trim_us"].is<int>()) {
+        setServoTrimUs((int16_t)cmd["trim_us"].as<int>());
+        saveSystemConfig();
       } else if (cmd["angle"].is<int>()) {
         uint8_t ang = (uint8_t)constrain(cmd["angle"].as<int>(), 0, 180);
         sysCfg.servoDefaultAngle = ang;
@@ -164,7 +167,13 @@ bool pushTelemetryToSaaSNow(bool urgentAlert) {
   doc["mq2_ppm_est"]    = currentData.mq2_ppm_est;
   doc["mq2_cal"]        = sysCfg.mq2Calibrated;
   doc["servo_angle"]    = getServoAngle();
+  doc["servo_pulse_us"] = getServoLastPulseUs();
+  doc["servo_trim_us"]  = sysCfg.servoTrimUs;
   doc["servo_auto"]     = sysCfg.servoAutoAlertSweep;
+  doc["ldr_raw"]        = currentData.ldr_raw;
+  doc["ldr_voltage"]    = currentData.ldr_voltage;
+  doc["ldr_pct"]        = currentData.ldr_pct;
+  doc["ldr_lux_est"]    = currentData.ldr_lux_est;
   doc["collection_beep"]= sysCfg.collectionBeepEnabled;
   doc["tilt_sound"]     = sysCfg.tiltSoundEnabled;
   doc["night_mute"]     = sysCfg.nightMuteEnabled;
