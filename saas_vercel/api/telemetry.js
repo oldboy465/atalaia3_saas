@@ -8,15 +8,6 @@ export default async function handler(req, res) {
 
   try {
     const sql = getSql();
-
-    // Auto-migracao segura e isolada (nunca derruba a consulta)
-    try {
-      await sql`ALTER TABLE telemetry_samples ADD COLUMN IF NOT EXISTS ldr_raw INTEGER DEFAULT 0`;
-      await sql`ALTER TABLE telemetry_samples ADD COLUMN IF NOT EXISTS ldr_voltage DOUBLE PRECISION DEFAULT 0`;
-      await sql`ALTER TABLE telemetry_samples ADD COLUMN IF NOT EXISTS ldr_pct DOUBLE PRECISION DEFAULT 0`;
-      await sql`ALTER TABLE telemetry_samples ADD COLUMN IF NOT EXISTS ldr_lux_est DOUBLE PRECISION DEFAULT 0`;
-    } catch (_) {}
-
     const stationId = String(req.query.station_id || 'ATALAIA-03').slice(0, 32);
     const limit = Math.max(10, Math.min(360, parseInt(req.query.limit || '60', 10) || 60));
 
@@ -24,47 +15,15 @@ export default async function handler(req, res) {
       SELECT *
       FROM telemetry_samples
       WHERE station_id = ${stationId}
-      ORDER BY created_at DESC, id DESC
+      ORDER BY id DESC
       LIMIT 1
     `;
 
     const seriesRows = await sql`
-      SELECT
-        id,
-        sample_seq,
-        created_at,
-        temperature,
-        humidity,
-        heat_index,
-        dew_point,
-        temp_rate_min,
-        mq_raw,
-        mq_voltage,
-        mq_rs_kohm,
-        mq_ratio,
-        mq_ppm_est,
-        mq2_raw,
-        mq2_voltage,
-        mq2_rs_kohm,
-        mq2_ratio,
-        mq2_ppm_est,
-        servo_angle,
-        ldr_raw,
-        ldr_voltage,
-        ldr_pct,
-        ldr_lux_est,
-        tilt_active,
-        tilt_logic,
-        tilt_events,
-        risk_level,
-        risk_name,
-        classifier,
-        cpu_temp,
-        free_heap,
-        wifi_rssi
+      SELECT *
       FROM telemetry_samples
       WHERE station_id = ${stationId}
-      ORDER BY created_at DESC, id DESC
+      ORDER BY id DESC
       LIMIT ${limit}
     `;
 
@@ -74,7 +33,7 @@ export default async function handler(req, res) {
         SELECT id, device_event_id, uptime_sec, category, severity, source, description, created_at
         FROM device_events
         WHERE station_id = ${stationId}
-        ORDER BY created_at DESC, id DESC
+        ORDER BY id DESC
         LIMIT 25
       `;
     } catch (_) {}
@@ -82,8 +41,7 @@ export default async function handler(req, res) {
     const latest = latestRows[0] || null;
     let online = false;
     if (latest && latest.created_at) {
-      const ageMs = Date.now() - new Date(latest.created_at).getTime();
-      online = ageMs < 45000;
+      online = (Date.now() - new Date(latest.created_at).getTime()) < 45000;
     }
 
     const orderedSeries = seriesRows.reverse().map((r, idx) => ({
