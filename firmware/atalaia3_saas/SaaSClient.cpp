@@ -17,6 +17,7 @@ static unsigned long backoffUntilMs = 0;
 static uint8_t consecutiveFails = 0;
 static uint32_t lastSyncedSeq = 0;
 static uint32_t lastSyncedTiltCount = 0;
+static bool lastSyncedTiltActive = false;
 static uint8_t lastSyncedRisk = 0;
 
 static const unsigned long NORMAL_SYNC_INTERVAL_MS = 10000UL;
@@ -268,13 +269,14 @@ void updateSaaSSyncNonBlocking() {
   unsigned long now = millis();
   TiltMonitorState tm = getTiltMonitorState();
 
-  bool tiltChanged = (tm.eventCount != lastSyncedTiltCount);
-  bool riskEscalated = (currentData.risk_level >= RISK_ALERTA && currentData.risk_level != lastSyncedRisk);
+  bool tiltChanged = (tm.eventCount != lastSyncedTiltCount) || (tm.active != lastSyncedTiltActive);
+  bool riskChanged = (currentData.risk_level != lastSyncedRisk);
 
-  if (tiltChanged || riskEscalated) {
+  if (tiltChanged || riskChanged) {
     lastSyncedTiltCount = tm.eventCount;
+    lastSyncedTiltActive = tm.active;
     lastSyncedRisk = currentData.risk_level;
-    pushTelemetryToSaaSNow(true);
+    pushTelemetryToSaaSNow(tm.active || currentData.risk_level >= RISK_ALERTA);
     return;
   }
 

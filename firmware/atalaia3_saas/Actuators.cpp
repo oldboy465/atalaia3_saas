@@ -1,5 +1,6 @@
 #include "Actuators.h"
 #include "EventManager.h"
+#include <time.h>
 
 // ============================================================================
 // ESTADO INTERNO DOS ATUADORES (MÁQUINA DE ESTADOS 100% NÃO-BLOQUEANTE)
@@ -213,7 +214,14 @@ void triggerCollectionBeepNonBlocking() {
   }
   if (isTemporaryMuteActive()) return;
   if (activeSoundMode != SR_IDLE || manualTestMode != SR_IDLE) return;
-  uint32_t pulse = constrain((uint32_t)sysCfg.beepPulseMs, 150UL, 450UL);
+  // Silencio noturno automatico entre 22:00 e 06:59 quando relogio NTP estiver ativo
+  if (ntpSynced) {
+    struct tm tmNow;
+    if (getLocalTime(&tmNow, 5)) {
+      if (tmNow.tm_hour >= 22 || tmNow.tm_hour < 7) return;
+    }
+  }
+  uint32_t pulse = constrain((uint32_t)sysCfg.beepPulseMs, 25UL, 60UL);
   shortBeepEndMs = millis() + pulse;
   setBuzzerRaw(true);
 }
@@ -552,22 +560,17 @@ void updateActuatorsNonBlocking() {
     case SR_TILT_AMBULANCE:
     case SR_TEST_AMBULANCE:
       if (now >= soundNextStepMs) {
+        // Padrao cadenciado distinto do bip de coleta: 3 pulsos medios + pausa longa
         uint8_t phase = soundStepCounter % 6;
-        if (phase == 0 || phase == 2) {
+        if (phase == 0 || phase == 2 || phase == 4) {
           setBuzzerRaw(true);
-          soundNextStepMs = now + 95UL;
-        } else if (phase == 1) {
-          setBuzzerRaw(false);
-          soundNextStepMs = now + 75UL;
-        } else if (phase == 3) {
-          setBuzzerRaw(false);
           soundNextStepMs = now + 180UL;
-        } else if (phase == 4) {
-          setBuzzerRaw(true);
-          soundNextStepMs = now + 220UL;
+        } else if (phase == 1 || phase == 3) {
+          setBuzzerRaw(false);
+          soundNextStepMs = now + 140UL;
         } else {
           setBuzzerRaw(false);
-          soundNextStepMs = now + 260UL;
+          soundNextStepMs = now + 520UL;
         }
         soundStepCounter++;
       }

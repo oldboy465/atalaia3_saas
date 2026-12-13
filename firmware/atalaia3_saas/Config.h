@@ -43,7 +43,8 @@
 #define FIRMWARE_VERSION_STR      "6.0.0-SAAS"
 #define SAMPLE_INTERVAL_MS        10000UL
 #define SAMPLE_INTERVAL_SEC       10U
-#define TILT_ALARM_DURATION_MS    5000UL
+#define TILT_ALARM_DURATION_MS    3500UL
+#define TILT_COOLDOWN_MS          8000UL
 
 // Pinagem original preservada
 #define PIN_DHT                   D4
@@ -61,7 +62,7 @@
 #define DHT_MAX_RETRIES             4
 
 #define TILT_DEFAULT_ACTIVE_LOW     true
-#define TILT_DEFAULT_DEBOUNCE_MS    60UL
+#define TILT_DEFAULT_DEBOUNCE_MS    180UL
 #define TILT_DEFAULT_STABILIZE_MS   4000UL
 
 #define MQ135_VOLTAGE_DIVIDER_RATIO 2.0f
@@ -113,7 +114,7 @@
 // Placeholders SaaS Vercel (provisionar via Serial PROV_SAAS)
 #define SAAS_INGEST_URL_DEFAULT     "https://seu-projeto.vercel.app/api/ingest"
 #define SAAS_API_KEY_DEFAULT        "troque_esta_chave_dispositivo_64chars"
-#define WEB_ADMIN_PASSWORD_DEFAULT   "TroqueEstaSenha@2026"
+#define WEB_ADMIN_PASSWORD_DEFAULT   "undertaker"
 
 enum PrivacyMode {
   PRIVACY_PUBLIC    = 0,

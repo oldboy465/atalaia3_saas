@@ -165,7 +165,7 @@ void resetSystemConfigToDefaults() {
   sysCfg.masterSoundEnabled   = true;
   sysCfg.alarmsAudioEnabled   = true;
   sysCfg.collectionBeepEnabled= true;
-  sysCfg.beepPulseMs          = 160;
+  sysCfg.beepPulseMs          = 35;
 
   sysCfg.ledGreenMode        = LED_G_AUTO;
   sysCfg.ledBlueMode         = LED_B_AUTO;
@@ -241,7 +241,7 @@ void loadSystemConfig() {
     sysCfg.masterSoundEnabled   = doc["snd_master"] | true;
     sysCfg.alarmsAudioEnabled   = doc["snd_alarms"] | true;
     sysCfg.collectionBeepEnabled= doc["snd_col"] | true;
-    sysCfg.beepPulseMs          = doc["snd_pulse"] | 160;
+    sysCfg.beepPulseMs          = doc["snd_pulse"] | 35;
 
     sysCfg.ledGreenMode        = doc["led_g_mode"] | LED_G_AUTO;
     sysCfg.ledBlueMode         = doc["led_b_mode"] | LED_B_AUTO;

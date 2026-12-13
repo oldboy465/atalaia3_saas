@@ -26,6 +26,7 @@ static bool          tiltWindowActive      = false;
 static unsigned long tiltWindowEndMs       = 0;
 static unsigned long tiltActiveStartMs   = 0;
 static unsigned long tiltLastChangeMs    = 0;
+static unsigned long tiltCooldownUntilMs = 0;
 static uint32_t      tiltEventCount      = 0;
 static uint32_t      tiltRepeatedCount   = 0;
 static uint32_t      tiltAccumSec        = 0;
@@ -369,7 +370,12 @@ void updateFastTiltMonitorNonBlocking() {
     bool prevLogic = lastStableTiltLogic;
     lastStableTiltLogic = curLogic;
 
-    bool restartedDuringActive = tiltWindowActive;
+    // Ignora micro-trepidacao durante janela ativa ou periodo de cooldown
+    if (tiltWindowActive || (tiltCooldownUntilMs > 0 && (long)(now - tiltCooldownUntilMs) < 0)) {
+      return;
+    }
+
+    bool restartedDuringActive = false;
     bool isRepeated = (tiltLastChangeMs > 0 && (now - tiltLastChangeMs) <= 15000UL);
 
     tiltEventCount++;
@@ -404,9 +410,10 @@ void updateFastTiltMonitorNonBlocking() {
     uint32_t durSec = (now >= tiltActiveStartMs) ? (uint32_t)((now - tiltActiveStartMs) / 1000UL) : 5U;
     if (durSec == 0) durSec = 5U;
 
-    tiltWindowActive = false;
-    tiltLastDurSec   = durSec;
-    tiltAccumSec    += durSec;
+    tiltWindowActive    = false;
+    tiltCooldownUntilMs = now + TILT_COOLDOWN_MS;
+    tiltLastDurSec      = durSec;
+    tiltAccumSec       += durSec;
     currentData.tilt_state = 0;
 
     stopTiltAlarm();
@@ -577,9 +584,14 @@ void executePeriodicSampling10s() {
 
   AtalaiaModel::ClassifierOutput cOut = AtalaiaModel::evaluate(cIn);
 
-  if (mq.warmedUp && (mq.ppmEstimate >= sysCfg.gasAlertThresholdPpm || mq2.ppmEstimate >= sysCfg.mq2AlertThresholdPpm)) {
+  bool mq135High = (mq.healthState == SENSOR_OK && mq.ppmEstimate >= sysCfg.gasAlertThresholdPpm);
+  bool mq2High   = (mq2.healthState == SENSOR_OK && mq2.ppmEstimate >= sysCfg.mq2AlertThresholdPpm);
+  bool mq135Safe = (mq.healthState != SENSOR_OK || mq.ppmEstimate < (sysCfg.gasAlertThresholdPpm - sysCfg.gasHysteresisPpm));
+  bool mq2Safe   = (mq2.healthState != SENSOR_OK || mq2.ppmEstimate < (sysCfg.mq2AlertThresholdPpm - sysCfg.gasHysteresisPpm));
+
+  if (mq.warmedUp && (mq135High || mq2High)) {
     gasAlarmLatched = true;
-  } else if (mq.ppmEstimate < (sysCfg.gasAlertThresholdPpm - sysCfg.gasHysteresisPpm)) {
+  } else if (mq135Safe && mq2Safe) {
     gasAlarmLatched = false;
   }
 
