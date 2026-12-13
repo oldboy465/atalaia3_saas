@@ -14,6 +14,9 @@
 #ifndef D4
   #define D4  4
 #endif
+#ifndef D13
+  #define D13 13
+#endif
 #ifndef D14
   #define D14 14
 #endif
@@ -32,6 +35,9 @@
 #ifndef D34
   #define D34 34
 #endif
+#ifndef D35
+  #define D35 35
+#endif
 
 #define STATION_ID_DEFAULT        "ATALAIA-03"
 #define FIRMWARE_VERSION_STR      "6.0.0-SAAS"
@@ -42,6 +48,8 @@
 // Pinagem original preservada
 #define PIN_DHT                   D4
 #define PIN_MQ135_AO              D34
+#define PIN_MQ2_AO                D35
+#define PIN_SERVO_SG90            D13
 #define PIN_TILT_SW               D23
 #define PIN_BUZZER_5V             D14
 #define PIN_LED_VERDE             D25
@@ -62,6 +70,9 @@
 #define MQ135_VCC_SENSOR            5.0f
 #define MQ135_RL_KOHM               10.0f
 #define MQ135_RO_DEFAULT_KOHM       3.6f
+#define MQ2_VOLTAGE_DIVIDER_RATIO   2.0f
+#define MQ2_RL_KOHM                 5.0f
+#define MQ2_RO_DEFAULT_KOHM         9.8f
 #define GAS_PPM_MIN_ALLOWED         10.0f
 #define GAS_PPM_MAX_ALLOWED         5000.0f
 #define GAS_HYSTERESIS_DEFAULT      45.0f
@@ -73,8 +84,13 @@
 #define LEDC_CH_LED_VERDE           0
 #define LEDC_CH_LED_AZUL            1
 #define LEDC_CH_LED_VERMELHO        2
+#define LEDC_CH_SERVO_SG90          3
 #define PWM_FREQ_LED                5000
 #define PWM_RES_BITS                8
+#define PWM_FREQ_SERVO              50
+#define PWM_RES_SERVO_BITS          16
+#define SERVO_MIN_US                550
+#define SERVO_MAX_US                2400
 
 #define RING_BUFFER_SIZE            4320U
 #define RAM_BATCH_SIZE              6U
@@ -227,6 +243,14 @@ struct __attribute__((packed)) SensorData {
   float    mq135_ratio;
   float    mq135_ppm_est;
 
+  int32_t  mq2_raw;
+  float    mq2_voltage;
+  float    mq2_rs_kohm;
+  float    mq2_ratio;
+  float    mq2_ppm_est;
+  uint8_t  mq2_state;
+  uint8_t  servo_angle;
+
   float    cpu_temp;
   uint32_t free_heap;
   int8_t   wifi_rssi;
@@ -282,6 +306,13 @@ struct SystemConfig {
   float    gasAlertThresholdPpm;
   float    gasHysteresisPpm;
   uint32_t warmupDurationMs;
+
+  float    mq2R0Kohm;
+  bool     mq2Calibrated;
+  float    mq2AlertRatio;
+  float    mq2AlertThresholdPpm;
+  uint8_t  servoDefaultAngle;
+  bool     servoAutoAlertSweep;
 
   float    tempAttentionC;
   float    tempAlertC;

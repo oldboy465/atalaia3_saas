@@ -58,6 +58,8 @@
             <div class="kpi"><div class="kpi-lbl">Temperatura</div><div class="kpi-val" id="kpiTemp">--.- °C</div><div class="kpi-sub" id="kpiTempSub">DHT22 D4</div></div>
             <div class="kpi"><div class="kpi-lbl">Umidade</div><div class="kpi-val" id="kpiHum">--.- %</div><div class="kpi-sub" id="kpiHumSub">Relativa</div></div>
             <div class="kpi"><div class="kpi-lbl">MQ-135 (D34)</div><div class="kpi-val" id="kpiMq">-.-- Rs/R0</div><div class="kpi-sub" id="kpiMqSub">Est. exp.</div></div>
+            <div class="kpi"><div class="kpi-lbl">MQ-2 (D35)</div><div class="kpi-val" id="kpiMq2">-.-- Rs/R0</div><div class="kpi-sub" id="kpiMq2Sub">GLP/Fumaça</div></div>
+            <div class="kpi"><div class="kpi-lbl">Servo SG90 (D13)</div><div class="kpi-val" id="kpiServo">90°</div><div class="kpi-sub" id="kpiServoSub">Pino D13</div></div>
             <div class="kpi"><div class="kpi-lbl">Ponto de Orvalho</div><div class="kpi-val" id="kpiDew">--.- °C</div><div class="kpi-sub" id="kpiDewSub">Delta: --.- °C</div></div>
             <div class="kpi"><div class="kpi-lbl">Sensação Térmica</div><div class="kpi-val" id="kpiHeat">--.- °C</div><div class="kpi-sub" id="kpiHeatSub">Conforto</div></div>
             <div class="kpi"><div class="kpi-lbl">SW-520D (D2)</div><div class="kpi-val" id="kpiTilt">ESTÁVEL</div><div class="kpi-sub" id="kpiTiltSub">Pino D2</div></div>
@@ -76,6 +78,7 @@
                   <option value="t">Temperatura (°C)</option>
                   <option value="h">Umidade (%)</option>
                   <option value="mq_r">MQ-135 Razão Rs/R0</option>
+                  <option value="mq2_r">MQ-2 Razão Rs/R0</option>
                   <option value="dp">Ponto de Orvalho (°C)</option>
                   <option value="hi">Sensação Térmica (°C)</option>
                 </select>
@@ -219,6 +222,8 @@
               <button class="btn warn" onclick="postAlarm('test', {type:'gas'})">Teste Alarme Gás</button>
               <button class="btn danger" onclick="postAlarm('mute')">Silenciar Agora</button>
               <button class="btn ok" onclick="postAlarm('unmute')">Reativar Áudio</button>
+              <button class="btn primary" onclick="apiPost('/api/config',{collection_beep:'1'},true)">Ativar Bip Coleta</button>
+              <button class="btn" onclick="apiPost('/api/servo',{sweep:'1'},true)">Varredura Servo SG90 (D13)</button>
             </div>
           </div>
         </section>

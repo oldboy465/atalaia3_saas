@@ -41,10 +41,13 @@ const char* getDhtTypeLabel();
 uint8_t getActiveDhtModel();
 bool setDhtModelConfig(uint8_t model, bool lockModel);
 
-// Controles e consultas do MQ-135 (D34)
+// Controles e consultas do MQ-135 (D34) e MQ-2 (D35)
 Mq135Reading readMq135Detailed(float tempC, float humPct);
+Mq135Reading readMq2Detailed(float tempC, float humPct);
 bool calibrateMq135CleanAir(float knownCleanAirRatio = 1.0f);
+bool calibrateMq2CleanAir(float knownCleanAirRatio = 1.0f);
 float getMq135BaselineRatio();
+float getMq2BaselineRatio();
 
 // Controles e consultas do SW-520D (D2 - lógica binária com janela de 5s)
 TiltMonitorState getTiltMonitorState();

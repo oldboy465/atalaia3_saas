@@ -40,6 +40,8 @@ static int tempHistoryCount = 0;
 
 static float   mqBaselineRatio     = 1.0f;
 static bool    mqBaselineInitialized = false;
+static float   mq2BaselineRatio    = 1.0f;
+static bool    mq2BaselineInitialized = false;
 static uint8_t thermalPersistCnt   = 0;
 static uint8_t gasPersistCnt       = 0;
 static bool    gasAlarmLatched     = false;
@@ -102,6 +104,8 @@ void initSensors() {
   analogReadResolution(12);
   analogSetPinAttenuation(PIN_MQ135_AO, ADC_11db);
   pinMode(PIN_MQ135_AO, INPUT);
+  analogSetPinAttenuation(PIN_MQ2_AO, ADC_11db);
+  pinMode(PIN_MQ2_AO, INPUT);
 
   activeDhtModel = (sysCfg.dhtModel == 11 || sysCfg.dhtModel == DHT11) ? DHT11 : DHT22;
   dht11Driver.begin();
@@ -129,8 +133,7 @@ void initSensors() {
 
   logSystemEvent(EVT_SENSOR, 0,
                  String("Sensores inicializados: DHT=") + getDhtTypeLabel() +
-                 " (D4), MQ135_AO=D34, SW520D=D2 (pino inicial=" +
-                 String(rawPin == LOW ? "LOW" : "HIGH") + ").",
+                 " (D4), MQ135=D34, MQ2=D35, SW520D=D23, SG90=D13, BUZZER=D14.",
                  "SENSORS");
 }
 
@@ -280,8 +283,78 @@ bool calibrateMq135CleanAir(float knownCleanAirRatio) {
   return true;
 }
 
+Mq135Reading readMq2Detailed(float tempC, float humPct) {
+  Mq135Reading r;
+  memset(&r, 0, sizeof(Mq135Reading));
+
+  const int N = 12;
+  int vals[N];
+  for (int i = 0; i < N; i++) {
+    vals[i] = analogRead(PIN_MQ2_AO);
+  }
+  for (int i = 0; i < N - 1; i++) {
+    for (int j = i + 1; j < N; j++) {
+      if (vals[j] < vals[i]) {
+        int tmp = vals[i];
+        vals[i] = vals[j];
+        vals[j] = tmp;
+      }
+    }
+  }
+  long sum = 0;
+  for (int i = 2; i < N - 2; i++) sum += vals[i];
+  r.rawAdc = (int32_t)(sum / (N - 4));
+
+  float vPin = ((float)constrain(r.rawAdc, 0, 4095) / MQ135_ADC_MAX) * MQ135_ADC_VREF;
+  r.voltagePin = constrain(vPin, 0.0f, MQ135_ADC_VREF);
+
+  float vSens = r.voltagePin * MQ2_VOLTAGE_DIVIDER_RATIO;
+  if (vSens < 0.05f) vSens = 0.05f;
+  if (vSens >= MQ135_VCC_SENSOR) vSens = MQ135_VCC_SENSOR - 0.05f;
+  r.voltageSensor = vSens;
+
+  r.rsKohm = ((MQ135_VCC_SENSOR - vSens) / vSens) * MQ2_RL_KOHM;
+
+  float envCorr = 1.0f - 0.0038f * (tempC - 20.0f) - 0.0018f * (humPct - 65.0f);
+  envCorr = constrain(envCorr, 0.55f, 1.45f);
+  float rsCorr = r.rsKohm / envCorr;
+
+  float r0 = (sysCfg.mq2R0Kohm > 0.1f) ? sysCfg.mq2R0Kohm : MQ2_RO_DEFAULT_KOHM;
+  r.rsR0Ratio  = rsCorr / r0;
+  r.calibrated = sysCfg.mq2Calibrated;
+  r.warmedUp   = (millis() >= sysCfg.warmupDurationMs);
+
+  // Curva log-log tipica GLP/Propano MQ-2 (Rs/R0)
+  float estPpm = 574.25f * pow(constrain(r.rsR0Ratio, 0.08f, 10.0f), -2.222f);
+  r.ppmEstimate = constrain(estPpm, GAS_PPM_MIN_ALLOWED, GAS_PPM_MAX_ALLOWED);
+
+  if (r.rawAdc <= 5 || r.rawAdc >= 4090) {
+    r.healthState = SENSOR_FAIL;
+  } else if (!r.warmedUp) {
+    r.healthState = SENSOR_WARMING;
+  } else {
+    r.healthState = SENSOR_OK;
+  }
+  return r;
+}
+
+bool calibrateMq2CleanAir(float knownCleanAirRatio) {
+  Mq135Reading r = readMq2Detailed(lastValidTemp, lastValidHum);
+  if (r.rawAdc <= 10 || r.rawAdc >= 4085 || r.rsKohm <= 0.1f) return false;
+  float ratio = (knownCleanAirRatio > 0.1f) ? knownCleanAirRatio : 1.0f;
+  sysCfg.mq2R0Kohm     = r.rsKohm / ratio;
+  sysCfg.mq2Calibrated = true;
+  saveSystemConfig();
+  logSystemEvent(EVT_SENSOR, 0, "MQ-2 (D35) calibrado: R0=" + String(sysCfg.mq2R0Kohm, 2) + " kOhm.", "MQ2");
+  return true;
+}
+
 float getMq135BaselineRatio() {
   return mqBaselineRatio;
+}
+
+float getMq2BaselineRatio() {
+  return mq2BaselineRatio;
 }
 
 void updateFastTiltMonitorNonBlocking() {
@@ -446,6 +519,16 @@ void executePeriodicSampling10s() {
   bool dhtOk = readDhtNonBlockingSafe(t, h);
 
   Mq135Reading mq = readMq135Detailed(t, h);
+  Mq135Reading mq2 = readMq2Detailed(t, h);
+
+  if (mq2.warmedUp && mq2.healthState == SENSOR_OK) {
+    if (!mq2BaselineInitialized) {
+      mq2BaselineRatio = mq2.rsR0Ratio;
+      mq2BaselineInitialized = true;
+    } else if (currentData.risk_level == RISK_NORMAL) {
+      mq2BaselineRatio = (0.05f * mq2.rsR0Ratio) + (0.95f * mq2BaselineRatio);
+    }
+  }
 
   if (mq.warmedUp && mq.healthState == SENSOR_OK) {
     if (!mqBaselineInitialized) {
@@ -488,10 +571,13 @@ void executePeriodicSampling10s() {
   cIn.mqHealth            = mq.healthState;
   cIn.thermalPersistCount = thermalPersistCnt;
   cIn.gasPersistCount     = gasPersistCnt;
+  cIn.mq2Ratio            = mq2.rsR0Ratio;
+  cIn.mq2PpmEst           = mq2.ppmEstimate;
+  cIn.mq2Health           = mq2.healthState;
 
   AtalaiaModel::ClassifierOutput cOut = AtalaiaModel::evaluate(cIn);
 
-  if (mq.warmedUp && mq.ppmEstimate >= sysCfg.gasAlertThresholdPpm) {
+  if (mq.warmedUp && (mq.ppmEstimate >= sysCfg.gasAlertThresholdPpm || mq2.ppmEstimate >= sysCfg.mq2AlertThresholdPpm)) {
     gasAlarmLatched = true;
   } else if (mq.ppmEstimate < (sysCfg.gasAlertThresholdPpm - sysCfg.gasHysteresisPpm)) {
     gasAlarmLatched = false;
@@ -545,6 +631,13 @@ void executePeriodicSampling10s() {
   s.mq135_rs_kohm    = mq.rsKohm;
   s.mq135_ratio      = mq.rsR0Ratio;
   s.mq135_ppm_est    = mq.ppmEstimate;
+  s.mq2_raw          = mq2.rawAdc;
+  s.mq2_voltage      = mq2.voltagePin;
+  s.mq2_rs_kohm      = mq2.rsKohm;
+  s.mq2_ratio        = mq2.rsR0Ratio;
+  s.mq2_ppm_est      = mq2.ppmEstimate;
+  s.mq2_state        = mq2.healthState;
+  s.servo_angle      = getServoAngle();
   s.cpu_temp         = sysH.cpuTemperature;
   s.free_heap        = sysH.freeHeap;
   s.wifi_rssi        = sysH.wifiRssi;

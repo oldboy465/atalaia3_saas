@@ -17,6 +17,9 @@ public:
     float   mqPpmEst;
     float   mqBaselineRatio;
     bool    mqWarmupComplete;
+    float   mq2Ratio;
+    float   mq2PpmEst;
+    uint8_t mq2Health;
     bool    tiltActive;
     uint8_t dhtHealth;
     uint8_t mqHealth;
@@ -66,6 +69,28 @@ public:
           RISK_ALERTA,
           "ALTERACAO_GASES_ALERTA",
           "Desvio persistente de gases/compostos volateis em relacao a linha de base.",
+          "#f97316"
+        };
+      }
+    }
+
+    // 2B. Avaliação de Gases Inflamáveis / Fumaça (MQ-2 no D35)
+    if (in.mqWarmupComplete && in.mq2Health != SENSOR_FAIL) {
+      if (in.mq2Ratio <= 0.32f || in.mq2PpmEst >= sysCfg.mq2AlertThresholdPpm) {
+        return {
+          CLS_ALTERACAO_GASES,
+          RISK_CRITICO,
+          "GAS_INFLAMAVEL_MQ2_CRITICO",
+          "Concentracao elevada de gas inflamavel/fumaca detectada pelo MQ-2 (D35).",
+          "#ef4444"
+        };
+      }
+      if (in.mq2Ratio <= sysCfg.mq2AlertRatio) {
+        return {
+          CLS_ALTERACAO_GASES,
+          RISK_ALERTA,
+          "GAS_INFLAMAVEL_MQ2_ALERTA",
+          "Desvio significativo de gases combustiveis/fumaca no MQ-2 (D35).",
           "#f97316"
         };
       }

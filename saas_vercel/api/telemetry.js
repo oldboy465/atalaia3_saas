@@ -57,6 +57,9 @@ export default async function handler(req, res) {
         dew_point AS dp,
         mq_ratio AS mq_r,
         mq_ppm_est AS mq_e,
+        COALESCE(mq2_ratio, 1) AS mq2_r,
+        COALESCE(mq2_ppm_est, 0) AS mq2_e,
+        COALESCE(servo_angle, 90) AS srv,
         tilt_active AS tilt,
         risk_level AS risk,
         cpu_temp,
@@ -101,7 +104,9 @@ export default async function handler(req, res) {
     const analytics = {
       temp: calcStats(series.map((x) => Number(x.t))),
       hum: calcStats(series.map((x) => Number(x.h))),
-      mq_ratio: calcStats(series.map((x) => Number(x.mq_r)))
+      mq_ratio: calcStats(series.map((x) => Number(x.mq_r))),
+      mq2_ratio: calcStats(series.map((x) => Number(x.mq2_r))),
+      mq2_ppm: calcStats(series.map((x) => Number(x.mq2_e)))
     };
 
     return res.status(200).json({

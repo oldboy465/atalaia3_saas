@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ATALAIA 3 — CLOUD SAAS TELEMETRY</title>
+  <title>ATALAIA 3 — CLOUD SAAS TELEMETRY v6.1</title>
   <link rel="stylesheet" href="/style.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
@@ -11,7 +11,7 @@
   <div class="shell">
     <header class="topbar">
       <div>
-        <h1>ATALAIA 3 <span class="tag">CLOUD SAAS v6</span></h1>
+        <h1>ATALAIA 3 <span class="tag">CLOUD SAAS v6.1</span></h1>
         <small id="metaInfo">Conectando ao banco serverless...</small>
       </div>
       <div class="top-actions">
@@ -25,18 +25,20 @@
     </header>
 
     <section class="kpis">
-      <div class="kpi"><span class="lbl">Temperatura (DHT22)</span><strong id="kTemp">--.- °C</strong><small id="kTempSub">Taxa: -- °C/m</small></div>
-      <div class="kpi"><span class="lbl">Umidade Relativa</span><strong id="kHum">--.- %</strong><small id="kDew">Orvalho: --.- °C</small></div>
-      <div class="kpi"><span class="lbl">MQ-135 (Rs/R0)</span><strong id="kMq">-.--</strong><small id="kMqSub">Est. exp.: -- PPM</small></div>
-      <div class="kpi"><span class="lbl">SW-520D (D23)</span><strong id="kTilt">--</strong><small id="kCls">--</small></div>
-      <div class="kpi"><span class="lbl">Saúde ESP32</span><strong id="kHeap">--- KB</strong><small id="kCpu">CPU: -- °C | RSSI: --</small></div>
+      <div class="kpi"><span class="lbl">Temperatura (DHT22 • D4)</span><strong id="kTemp">--.- °C</strong><small id="kTempSub">Taxa: -- °C/m</small></div>
+      <div class="kpi"><span class="lbl">Umidade Relativa (D4)</span><strong id="kHum">--.- %</strong><small id="kDew">Orvalho: --.- °C</small></div>
+      <div class="kpi"><span class="lbl">MQ-135 Ar/VOC (D34)</span><strong id="kMq">-.--</strong><small id="kMqSub">Est. exp.: -- PPM</small></div>
+      <div class="kpi"><span class="lbl">MQ-2 Gás/Fumaça (D35)</span><strong id="kMq2">-.--</strong><small id="kMq2Sub">GLP/Fumaça: -- PPM</small></div>
+      <div class="kpi"><span class="lbl">SW-520D Inclinação (D23)</span><strong id="kTilt">--</strong><small id="kCls">--</small></div>
+      <div class="kpi"><span class="lbl">Servo SG90 (D13)</span><strong id="kServo">90°</strong><small id="kServoSub">Modo: Manual</small></div>
+      <div class="kpi"><span class="lbl">Saúde ESP32 / Buzzer D14</span><strong id="kHeap">--- KB</strong><small id="kCpu">CPU: -- °C | Bip: --</small></div>
       <div class="kpi"><span class="lbl">Ring Buffer Flash</span><strong id="kStore">0 / 4320</strong><small id="kSync">IP: --</small></div>
     </section>
 
     <div class="grid-main">
       <div class="card">
         <div class="card-head">
-          <h2>Série Temporal em Tempo Real</h2>
+          <h2>Série Temporal Multivariada em Tempo Real</h2>
           <div class="row">
             <select id="selLimit">
               <option value="60">Últimas 60 amostras (10m)</option>
@@ -52,20 +54,40 @@
       </div>
 
       <div class="card">
-        <h2>Central de Comando Remoto (Piggyback &le;10s)</h2>
+        <h2>Central de Atuação Remota (Piggyback &le;10s)</h2>
+
+        <div class="servo-panel">
+          <div class="servo-head">
+            <span>Servo Motor SG90 (Pino <strong>D13</strong>)</span>
+            <strong id="servoTargetLbl">90°</strong>
+          </div>
+          <input type="range" id="servoSlider" min="0" max="180" value="90" />
+          <div class="servo-presets">
+            <button class="btn" onclick="setServoPreset(0)">0°</button>
+            <button class="btn" onclick="setServoPreset(45)">45°</button>
+            <button class="btn pri" onclick="setServoPreset(90)">90° Centro</button>
+            <button class="btn" onclick="setServoPreset(135)">135°</button>
+            <button class="btn" onclick="setServoPreset(180)">180°</button>
+            <button class="btn ok" onclick="sendCmd('servo',{angle:Number(document.getElementById('servoSlider').value)})">Aplicar Ângulo</button>
+            <button class="btn warn" onclick="sendCmd('servo',{sweep:true})">Varredura SG90</button>
+          </div>
+        </div>
+
         <div class="cmd-grid">
-          <button class="btn ok" onclick="sendCmd('arm_tilt')">Armar SW-520D</button>
+          <button class="btn ok" onclick="sendCmd('arm_tilt')">Armar SW-520D (D23)</button>
           <button class="btn warn" onclick="sendCmd('disarm_tilt')">Desarmar SW-520D</button>
+          <button class="btn ok" onclick="sendCmd('beep_collect',{enabled:true})">Ativar Bip Coleta (D14)</button>
+          <button class="btn warn" onclick="sendCmd('beep_collect',{enabled:false})">Desativar Bip Coleta</button>
           <button class="btn err" onclick="sendCmd('mute')">Silenciar Buzzer (5m)</button>
           <button class="btn ok" onclick="sendCmd('unmute')">Reativar Buzzer</button>
           <button class="btn" onclick="sendCmd('tilt_pattern',{pattern:0})">Sirene Ambulância</button>
           <button class="btn" onclick="sendCmd('tilt_pattern',{pattern:1})">Sirene Regressiva</button>
           <button class="btn" onclick="sendCmd('test_audio',{type:'short'})">Teste Bip Curto</button>
           <button class="btn" onclick="sendCmd('test_audio',{type:'ambulance'})">Teste Ambulância</button>
-          <button class="btn" onclick="sendCmd('led',{led:'green',mode:0,pwm:180})">LED Verde Auto</button>
-          <button class="btn" onclick="sendCmd('led',{led:'blue',mode:1,pwm:220})">LED Azul ON</button>
-          <button class="btn" onclick="sendCmd('led',{led:'red',mode:0,pwm:255})">LED Vermelho Auto</button>
-          <button class="btn warn" onclick="sendCmd('calibrate_mq')">Calibrar MQ-135 (Ar Limpo)</button>
+          <button class="btn" onclick="sendCmd('led',{led:'green',mode:0,pwm:180})">LED Verde Auto (D25)</button>
+          <button class="btn" onclick="sendCmd('led',{led:'blue',mode:1,pwm:220})">LED Azul ON (D26)</button>
+          <button class="btn" onclick="sendCmd('led',{led:'red',mode:0,pwm:255})">LED Vermelho Auto (D27)</button>
+          <button class="btn warn" onclick="sendCmd('calibrate_mq')">Calibrar MQ-135 + MQ-2</button>
           <button class="btn err" onclick="if(confirm('Limpar Flash do ESP32?')) sendCmd('clear_storage')">Limpar Flash ESP32</button>
           <button class="btn err" onclick="if(confirm('Reiniciar ESP32?')) sendCmd('reboot')">Reiniciar ESP32</button>
         </div>
@@ -75,18 +97,23 @@
 
     <div class="grid-main">
       <div class="card">
-        <h2>Estatística Descritiva da Janela</h2>
+        <h2>Estatística Descritiva da Janela (Todos os Sensores)</h2>
         <div id="statsGrid" class="stats-grid"></div>
       </div>
 
       <div class="card">
-        <h2>Auditoria de Eventos Recentes</h2>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>ESP ID</th><th>Uptime</th><th>Cat</th><th>Sev</th><th>Descrição</th></tr></thead>
-            <tbody id="eventsBody"></tbody>
-          </table>
-        </div>
+        <h2>Mapa de Hardware Ativo (ESP32 DevKit V1 — 30 Pinos)</h2>
+        <div id="hwMatrix" class="hw-grid"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h2>Auditoria de Eventos Recentes</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ESP ID</th><th>Uptime</th><th>Cat</th><th>Sev</th><th>Descrição</th></tr></thead>
+          <tbody id="eventsBody"></tbody>
+        </table>
       </div>
     </div>
   </div>

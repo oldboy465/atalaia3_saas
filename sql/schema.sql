@@ -65,3 +65,12 @@ CREATE TABLE IF NOT EXISTS device_commands (
 );
 
 CREATE INDEX IF NOT EXISTS idx_commands_pending ON device_commands (station_id, status, id ASC);
+
+ALTER TABLE telemetry_samples ADD COLUMN IF NOT EXISTS mq2_raw INTEGER DEFAULT 0;
+ALTER TABLE telemetry_samples ADD COLUMN IF NOT EXISTS mq2_voltage REAL DEFAULT 0;
+ALTER TABLE telemetry_samples ADD COLUMN IF NOT EXISTS mq2_rs_kohm REAL DEFAULT 0;
+ALTER TABLE telemetry_samples ADD COLUMN IF NOT EXISTS mq2_ratio REAL DEFAULT 1;
+ALTER TABLE telemetry_samples ADD COLUMN IF NOT EXISTS mq2_ppm_est REAL DEFAULT 0;
+ALTER TABLE telemetry_samples ADD COLUMN IF NOT EXISTS servo_angle SMALLINT DEFAULT 90;
+ALTER TABLE telemetry_samples ADD COLUMN IF NOT EXISTS servo_auto BOOLEAN DEFAULT FALSE;
+ALTER TABLE telemetry_samples ADD COLUMN IF NOT EXISTS collection_beep BOOLEAN DEFAULT TRUE;

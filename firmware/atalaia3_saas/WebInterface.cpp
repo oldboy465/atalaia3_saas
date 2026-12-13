@@ -95,7 +95,7 @@ static void handleRoot() {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-  <title>ATALAIA 3 — V5.0 ADVANCED</title>
+  <title>ATALAIA 3 — V6.0 SAAS</title>
   <style>
     :root{--bg:#070d19;--panel:#0f172a;--panel2:#1e293b;--border:#334155;--txt:#f1f5f9;--muted:#94a3b8;--acc:#38bdf8;--ok:#10b981;--warn:#f59e0b;--err:#ef4444}
     *{box-sizing:border-box;margin:0;padding:0}
@@ -136,7 +136,7 @@ static void handleRoot() {
 <div class="wrap">
   <header>
     <div>
-      <h1>ATALAIA 3 — V5.0 ADVANCED</h1>
+      <h1>ATALAIA 3 — V6.0 SAAS</h1>
       <small id="metaLine">Sincronizando...</small>
     </div>
     <div class="row" style="margin:0">
@@ -172,7 +172,7 @@ static void handleRoot() {
       <div class="kpi"><div class="l">Umidade</div><div class="v" id="kH">--.- %</div><div class="s">Relativa</div></div>
       <div class="kpi"><div class="l">MQ-135 (D34)</div><div class="v" id="kM">-.--</div><div class="s" id="kMs">Rs/R0</div></div>
       <div class="kpi"><div class="l">Orvalho / Sens.</div><div class="v" id="kD">--.- °C</div><div class="s" id="kDs">Sens.: --.- °C</div></div>
-      <div class="kpi"><div class="l">SW-520D (D2)</div><div class="v" id="kMv">ESTÁVEL</div><div class="s" id="kCls">AMBIENTE_ESTAVEL</div></div>
+      <div class="kpi"><div class="l">SW-520D (D23)</div><div class="v" id="kMv">ESTÁVEL</div><div class="s" id="kCls">AMBIENTE_ESTAVEL</div></div>
       <div class="kpi"><div class="l">Uptime / Heap</div><div class="v" id="kUp">0 s</div><div class="s" id="kHp">Heap: --- KB</div></div>
       <div class="kpi"><div class="l">Rede / Banco</div><div class="v" id="kWf">AP</div><div class="s" id="kSt">0 / 4320</div></div>
     </div>
@@ -199,7 +199,7 @@ static void handleRoot() {
   <section class="sec" id="sec-evt"><div class="card"><h2>Eventos</h2><table><thead><tr><th>ID</th><th>Up</th><th>Cat</th><th>Sev</th><th>Desc</th></tr></thead><tbody id="tbEvt"></tbody></table></div></section>
   <section class="sec" id="sec-alm">
     <div class="card">
-      <h2>Alarme SW-520D (D2)</h2>
+      <h2>Alarme SW-520D (D23)</h2>
       <div class="grid2" id="bAlm"></div>
       <div class="row">
         <button class="ok" onclick="cmdAlarm('arm')">Ativar</button>
@@ -395,6 +395,15 @@ static void handleApiTelemetry() {
   doc["mq_cal_status"]  = mq.calibrationQuality;
   doc["mq_certified"]   = false;
 
+  doc["mq2_raw"]        = currentData.mq2_raw;
+  doc["mq2_voltage"]    = currentData.mq2_voltage;
+  doc["mq2_rs_kohm"]    = currentData.mq2_rs_kohm;
+  doc["mq2_ratio"]      = currentData.mq2_ratio;
+  doc["mq2_ppm_est"]    = currentData.mq2_ppm_est;
+  doc["mq2_cal"]        = sysCfg.mq2Calibrated;
+  doc["servo_angle"]    = getServoAngle();
+  doc["servo_auto"]     = sysCfg.servoAutoAlertSweep;
+
   doc["tilt_active"]    = tm.active;
   doc["tilt_logic"]     = tm.rawLogicState;
   doc["tilt_events"]    = tm.eventCount;
@@ -490,7 +499,7 @@ static void handleApiTelemetry() {
 static void handleApiAnalytics() {
   uint32_t winSec = server.hasArg("window") ? (uint32_t)server.arg("window").toInt() : 3600U;
   int varIdx = server.hasArg("var") ? server.arg("var").toInt() : 0;
-  AnalyticsVariable var = (AnalyticsVariable)constrain(varIdx, 0, 7);
+  AnalyticsVariable var = (AnalyticsVariable)constrain(varIdx, 0, 10);
 
   DescriptiveStats st = computeDescriptiveStats(var, winSec);
   TimeSeriesMetrics ts = computeTimeSeriesMetrics(var, winSec);
@@ -563,6 +572,9 @@ static void handleApiSeries() {
       o["h"]    = buf[i].humidity;
       o["mq_r"] = buf[i].mq135_ratio;
       o["mq_e"] = buf[i].mq135_ppm_est;
+      o["mq2_r"]= buf[i].mq2_ratio;
+      o["mq2_e"]= buf[i].mq2_ppm_est;
+      o["srv"]  = buf[i].servo_angle;
       o["dp"]   = buf[i].dew_point;
       o["hi"]   = buf[i].heat_index;
       o["tilt"] = buf[i].tilt_state;
@@ -654,9 +666,6 @@ static void handleApiLedControl() {
   } else {
     sendJson(400, "{\"ok\":false,\"error\":\"LED invalido\"}");
     return;
-  }
-  if (server.hasArg("saas_ep") && server.hasArg("saas_key")) {
-    updateSaasCredentials(server.arg("saas_ep"), server.arg("saas_key"));
   }
   saveSystemConfig();
   sendJson(200, "{\"ok\":true,\"message\":\"LED atualizado\"}");
@@ -754,6 +763,9 @@ static void handleApiConfigSave() {
   if (server.hasArg("new_pass") && server.hasArg("cur_pass")) {
     updateAdminPassword(server.arg("cur_pass"), server.arg("new_pass"));
   }
+  if (server.hasArg("saas_ep") && server.hasArg("saas_key")) {
+    updateSaasCredentials(server.arg("saas_ep"), server.arg("saas_key"));
+  }
 
   saveSystemConfig();
   sendJson(200, "{\"ok\":true,\"message\":\"Configuracoes salvas\"}");
@@ -791,6 +803,26 @@ void initWebInterface() {
   server.on("/api/storage/clear", HTTP_POST, handleApiStorageClear);
   server.on("/api/alarm", HTTP_POST, handleApiAlarmControl);
   server.on("/api/led", HTTP_POST, handleApiLedControl);
+  server.on("/api/servo", HTTP_POST, []() {
+    if (!requireAdminAuth()) return;
+    if (server.arg("sweep") == "1") {
+      triggerServoSweepTest(3200);
+      sendJson(200, "{\"ok\":true,\"message\":\"Varredura Servo SG90 (D13) iniciada\"}");
+      return;
+    }
+    if (server.hasArg("auto_alert")) {
+      bool en = (server.arg("auto_alert") == "1" || server.arg("auto_alert") == "true");
+      setServoAutoAlertEnabled(en);
+      saveSystemConfig();
+      sendJson(200, "{\"ok\":true,\"message\":\"Modo automatico SG90 atualizado\"}");
+      return;
+    }
+    uint8_t ang = (uint8_t)constrain(server.arg("angle").toInt(), 0, 180);
+    sysCfg.servoDefaultAngle = ang;
+    setServoAngle(ang, true);
+    saveSystemConfig();
+    sendJson(200, "{\"ok\":true,\"message\":\"Servo SG90 posicionado em " + String(ang) + " graus\"}");
+  });
   server.on("/api/wifi/scan", HTTP_GET, handleApiWifiScan);
   server.on("/api/wifi/connect", HTTP_POST, handleApiWifiConnect);
   server.on("/api/wifi/forget", HTTP_POST, handleApiWifiForget);

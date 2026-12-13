@@ -149,6 +149,13 @@ void resetSystemConfigToDefaults() {
   sysCfg.gasHysteresisPpm    = GAS_HYSTERESIS_DEFAULT;
   sysCfg.warmupDurationMs    = DEFAULT_WARMUP_MS;
 
+  sysCfg.mq2R0Kohm           = MQ2_RO_DEFAULT_KOHM;
+  sysCfg.mq2Calibrated       = false;
+  sysCfg.mq2AlertRatio       = 0.45f;
+  sysCfg.mq2AlertThresholdPpm= 600.0f;
+  sysCfg.servoDefaultAngle   = 90;
+  sysCfg.servoAutoAlertSweep = false;
+
   sysCfg.tempAttentionC      = 36.0f;
   sysCfg.tempAlertC          = 42.0f;
   sysCfg.tempCriticalC       = 50.0f;
@@ -157,8 +164,8 @@ void resetSystemConfigToDefaults() {
 
   sysCfg.masterSoundEnabled   = true;
   sysCfg.alarmsAudioEnabled   = true;
-  sysCfg.collectionBeepEnabled= false;
-  sysCfg.beepPulseMs          = 20;
+  sysCfg.collectionBeepEnabled= true;
+  sysCfg.beepPulseMs          = 160;
 
   sysCfg.ledGreenMode        = LED_G_AUTO;
   sysCfg.ledBlueMode         = LED_B_AUTO;
@@ -218,6 +225,12 @@ void loadSystemConfig() {
     sysCfg.gasAlertThresholdPpm= doc["gas_ppm_th"] | 800.0f;
     sysCfg.gasHysteresisPpm    = doc["gas_hyst"] | GAS_HYSTERESIS_DEFAULT;
     sysCfg.warmupDurationMs    = doc["warmup_ms"] | DEFAULT_WARMUP_MS;
+    sysCfg.mq2R0Kohm           = doc["mq2_r0"] | MQ2_RO_DEFAULT_KOHM;
+    sysCfg.mq2Calibrated       = doc["mq2_cal"] | false;
+    sysCfg.mq2AlertRatio       = doc["mq2_alt_r"] | 0.45f;
+    sysCfg.mq2AlertThresholdPpm= doc["mq2_ppm_th"] | 600.0f;
+    sysCfg.servoDefaultAngle   = doc["srv_ang"] | 90;
+    sysCfg.servoAutoAlertSweep = doc["srv_auto"] | false;
 
     sysCfg.tempAttentionC      = doc["t_att"] | 36.0f;
     sysCfg.tempAlertC          = doc["t_alt"] | 42.0f;
@@ -227,8 +240,8 @@ void loadSystemConfig() {
 
     sysCfg.masterSoundEnabled   = doc["snd_master"] | true;
     sysCfg.alarmsAudioEnabled   = doc["snd_alarms"] | true;
-    sysCfg.collectionBeepEnabled= doc["snd_col"] | false;
-    sysCfg.beepPulseMs          = doc["snd_pulse"] | 20;
+    sysCfg.collectionBeepEnabled= doc["snd_col"] | true;
+    sysCfg.beepPulseMs          = doc["snd_pulse"] | 160;
 
     sysCfg.ledGreenMode        = doc["led_g_mode"] | LED_G_AUTO;
     sysCfg.ledBlueMode         = doc["led_b_mode"] | LED_B_AUTO;
@@ -291,6 +304,12 @@ bool saveSystemConfig() {
   doc["gas_ppm_th"]   = sysCfg.gasAlertThresholdPpm;
   doc["gas_hyst"]     = sysCfg.gasHysteresisPpm;
   doc["warmup_ms"]    = sysCfg.warmupDurationMs;
+  doc["mq2_r0"]       = sysCfg.mq2R0Kohm;
+  doc["mq2_cal"]      = sysCfg.mq2Calibrated;
+  doc["mq2_alt_r"]    = sysCfg.mq2AlertRatio;
+  doc["mq2_ppm_th"]   = sysCfg.mq2AlertThresholdPpm;
+  doc["srv_ang"]      = sysCfg.servoDefaultAngle;
+  doc["srv_auto"]     = sysCfg.servoAutoAlertSweep;
 
   doc["t_att"]        = sysCfg.tempAttentionC;
   doc["t_alt"]        = sysCfg.tempAlertC;

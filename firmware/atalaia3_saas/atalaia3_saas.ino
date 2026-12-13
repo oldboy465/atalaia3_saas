@@ -83,6 +83,7 @@ void loop() {
   if ((now - lastSampleTime) >= SAMPLE_INTERVAL_MS) {
     lastSampleTime = now;
     executePeriodicSampling10s();
+    updateActuatorsNonBlocking();
     feedSystemWatchdog();
   }
 
@@ -90,7 +91,9 @@ void loop() {
   feedSystemWatchdog();
 
   handleWebInterfaceNonBlocking();
+  updateActuatorsNonBlocking();
   updateSaaSSyncNonBlocking();
+  updateActuatorsNonBlocking();
 
   yield();
 }

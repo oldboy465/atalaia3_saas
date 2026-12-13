@@ -18,6 +18,13 @@ static unsigned long tempMuteEndMs     = 0;
 // Feedback curto não-bloqueante de coleta
 static unsigned long shortBeepEndMs    = 0;
 
+// Estado do Servo Motor SG90 (D13)
+static uint8_t       currentServoAngle = 90;
+static bool          servoSweepActive  = false;
+static unsigned long servoSweepEndMs   = 0;
+static unsigned long lastServoStepMs   = 0;
+static int           servoSweepDir     = 15;
+
 // Estado físico atual dos 3 LEDs (para telemetria actuators_mask)
 static uint8_t currentGreenPwm = 0;
 static uint8_t currentBluePwm  = 0;
@@ -75,11 +82,48 @@ static void setBuzzerRaw(bool on) {
   digitalWrite(PIN_BUZZER_5V, on ? HIGH : LOW);
 }
 
+static void writeServoPulseUs(uint32_t pulseUs) {
+  uint32_t clampedUs = constrain(pulseUs, (uint32_t)SERVO_MIN_US, (uint32_t)SERVO_MAX_US);
+  uint32_t duty = (clampedUs * 65535UL) / 20000UL;
+#if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)
+  ledcWrite(PIN_SERVO_SG90, duty);
+#else
+  ledcWrite(LEDC_CH_SERVO_SG90, duty);
+#endif
+}
+
+void setServoAngle(uint8_t angle, bool logEvt) {
+  uint8_t safeAngle = (uint8_t)constrain((int)angle, 0, 180);
+  currentServoAngle = safeAngle;
+  uint32_t pulseUs = SERVO_MIN_US + (((uint32_t)safeAngle * (SERVO_MAX_US - SERVO_MIN_US)) / 180UL);
+  writeServoPulseUs(pulseUs);
+  if (logEvt) {
+    logSystemEvent(EVT_SYSTEM, 0, "Servo SG90 (D13) posicionado em " + String(safeAngle) + " graus.", "SERVO");
+  }
+}
+
+uint8_t getServoAngle() {
+  return currentServoAngle;
+}
+
+void triggerServoSweepTest(uint32_t durationMs) {
+  servoSweepActive = true;
+  servoSweepEndMs  = millis() + constrain(durationMs, 1000UL, 10000UL);
+  lastServoStepMs  = 0;
+  logSystemEvent(EVT_SYSTEM, 0, "Teste de varredura do Servo SG90 (D13) iniciado.", "SERVO");
+}
+
+void setServoAutoAlertEnabled(bool enabled) {
+  sysCfg.servoAutoAlertSweep = enabled;
+  logSystemEvent(EVT_SYSTEM, 0, enabled ? "Atuacao automatica do Servo SG90 ATIVADA." : "Atuacao automatica do Servo SG90 DESATIVADA.", "SERVO");
+}
+
 void actuatorsInit() {
 #if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)
   ledcAttachChannel(PIN_LED_VERDE,    PWM_FREQ_LED, PWM_RES_BITS, LEDC_CH_LED_VERDE);
   ledcAttachChannel(PIN_LED_AZUL,     PWM_FREQ_LED, PWM_RES_BITS, LEDC_CH_LED_AZUL);
   ledcAttachChannel(PIN_LED_VERMELHO, PWM_FREQ_LED, PWM_RES_BITS, LEDC_CH_LED_VERMELHO);
+  ledcAttachChannel(PIN_SERVO_SG90,   PWM_FREQ_SERVO, PWM_RES_SERVO_BITS, LEDC_CH_SERVO_SG90);
 #else
   ledcSetup(LEDC_CH_LED_VERDE, PWM_FREQ_LED, PWM_RES_BITS);
   ledcAttachPin(PIN_LED_VERDE, LEDC_CH_LED_VERDE);
@@ -89,6 +133,9 @@ void actuatorsInit() {
 
   ledcSetup(LEDC_CH_LED_VERMELHO, PWM_FREQ_LED, PWM_RES_BITS);
   ledcAttachPin(PIN_LED_VERMELHO, LEDC_CH_LED_VERMELHO);
+
+  ledcSetup(LEDC_CH_SERVO_SG90, PWM_FREQ_SERVO, PWM_RES_SERVO_BITS);
+  ledcAttachPin(PIN_SERVO_SG90, LEDC_CH_SERVO_SG90);
 #endif
 
   pinMode(PIN_BUZZER_5V, OUTPUT);
@@ -97,6 +144,7 @@ void actuatorsInit() {
   setLedGreenRaw(0);
   setLedBlueRaw(0);
   setLedRedRaw(0);
+  setServoAngle(90, false);
 }
 
 uint8_t getActuatorsStateMask() {
@@ -105,6 +153,7 @@ uint8_t getActuatorsStateMask() {
   if (currentBluePwm  > 0) mask |= (1 << 1);
   if (currentRedPwm   > 0) mask |= (1 << 2);
   if (buzzerOutputState)   mask |= (1 << 3);
+  if (servoSweepActive)    mask |= (1 << 4);
   return mask;
 }
 
@@ -164,8 +213,9 @@ void triggerCollectionBeepNonBlocking() {
   }
   if (isTemporaryMuteActive()) return;
   if (activeSoundMode != SR_IDLE || manualTestMode != SR_IDLE) return;
-  uint32_t pulse = constrain((uint32_t)sysCfg.beepPulseMs, 90UL, 300UL);
+  uint32_t pulse = constrain((uint32_t)sysCfg.beepPulseMs, 150UL, 450UL);
   shortBeepEndMs = millis() + pulse;
+  setBuzzerRaw(true);
 }
 
 // ============================================================================
@@ -328,6 +378,27 @@ void updateActuatorsNonBlocking() {
   bool tiltAlarmSignalActive = alarmTiltActive && sysCfg.tiltAlarmArmed;
   bool criticalOrAlert = tiltAlarmSignalActive || alarmGasActive || alarmThermActive || alarmSensorActive ||
                          (currentData.risk_level >= RISK_ALERTA);
+
+  // --------------------------------------------------------------------------
+  // 0. SERVO MOTOR SG90 (D13) — Varredura de Teste ou Resposta de Alerta
+  // --------------------------------------------------------------------------
+  if (servoSweepActive) {
+    if (now >= servoSweepEndMs) {
+      servoSweepActive = false;
+      setServoAngle(sysCfg.servoDefaultAngle > 180 ? 90 : sysCfg.servoDefaultAngle, false);
+    } else if (now - lastServoStepMs >= 160UL) {
+      lastServoStepMs = now;
+      int nextAng = (int)currentServoAngle + servoSweepDir;
+      if (nextAng >= 170) { nextAng = 170; servoSweepDir = -20; }
+      if (nextAng <= 10)  { nextAng = 10;  servoSweepDir = 20; }
+      setServoAngle((uint8_t)nextAng, false);
+    }
+  } else if (sysCfg.servoAutoAlertSweep && criticalOrAlert) {
+    if (now - lastServoStepMs >= 320UL) {
+      lastServoStepMs = now;
+      setServoAngle(currentServoAngle < 120 ? 150 : 30, false);
+    }
+  }
 
   // --------------------------------------------------------------------------
   // 1. LED VERDE (D25) — Estado Operacional

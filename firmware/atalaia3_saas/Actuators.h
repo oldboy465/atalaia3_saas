@@ -25,6 +25,12 @@ void triggerBlueTelegramBlink(uint16_t durationMs = 220);
 // Feedback curto de coleta (não-bloqueante)
 void triggerCollectionBeepNonBlocking();
 
+// Controle do Servo Motor SG90 (Pino D13)
+void setServoAngle(uint8_t angle, bool logEvt = true);
+uint8_t getServoAngle();
+void triggerServoSweepTest(uint32_t durationMs = 3000);
+void setServoAutoAlertEnabled(bool enabled);
+
 // Alarmes independentes (inclinação/estado SW-520D, gás, térmico, falha sensor)
 void startTiltAlarm(TiltAlarmPattern pattern);
 void stopTiltAlarm();

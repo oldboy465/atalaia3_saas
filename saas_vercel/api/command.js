@@ -4,7 +4,8 @@ import { applySecurityHeaders, verifyAdminSession, sanitizeStr } from '../lib/se
 const ALLOWED_ACTIONS = new Set([
   'arm_tilt', 'disarm_tilt', 'mute', 'unmute',
   'tilt_pattern', 'test_audio', 'led',
-  'calibrate_mq', 'clear_storage', 'config', 'reboot'
+  'calibrate_mq', 'clear_storage', 'config', 'reboot',
+  'servo', 'beep_collect'
 ]);
 
 export default async function handler(req, res) {
@@ -34,6 +35,10 @@ export default async function handler(req, res) {
   if (body.temp_crit !== undefined) payload.temp_crit = Number(body.temp_crit);
   if (body.debounce_ms !== undefined) payload.debounce_ms = Number(body.debounce_ms);
   if (body.collection_beep !== undefined) payload.collection_beep = Boolean(body.collection_beep);
+  if (body.angle !== undefined) payload.angle = Math.min(180, Math.max(0, Number(body.angle)));
+  if (body.sweep !== undefined) payload.sweep = Boolean(body.sweep);
+  if (body.auto_alert !== undefined) payload.auto_alert = Boolean(body.auto_alert);
+  if (body.enabled !== undefined) payload.enabled = Boolean(body.enabled);
 
   try {
     const { rows } = await sql`

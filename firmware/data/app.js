@@ -139,6 +139,9 @@ function renderTelemetry(d) {
   document.getElementById("kpiHum").textContent = `${Number(d.humidity).toFixed(1)} %`;
   document.getElementById("kpiMq").textContent = `${Number(d.mq_ratio).toFixed(2)} Rs/R0`;
   document.getElementById("kpiMqSub").textContent = `Est. exp.: ${Number(d.mq_ppm_est).toFixed(0)} (ADC ${d.mq_raw})`;
+  if(document.getElementById("kpiMq2")) document.getElementById("kpiMq2").textContent = `${Number(d.mq2_ratio ?? 1).toFixed(2)} Rs/R0`;
+  if(document.getElementById("kpiMq2Sub")) document.getElementById("kpiMq2Sub").textContent = `GLP/Fumaça: ${Number(d.mq2_ppm_est ?? 0).toFixed(0)} (ADC ${d.mq2_raw ?? 0})`;
+  if(document.getElementById("kpiServo")) document.getElementById("kpiServo").textContent = `${d.servo_angle ?? 90}°`;
   document.getElementById("kpiDew").textContent = `${Number(d.dew_point).toFixed(1)} °C`;
   document.getElementById("kpiDewSub").textContent = `Delta: ${Number(d.dew_spread).toFixed(1)} °C`;
   document.getElementById("kpiHeat").textContent = `${Number(d.heat_index).toFixed(1)} °C`;

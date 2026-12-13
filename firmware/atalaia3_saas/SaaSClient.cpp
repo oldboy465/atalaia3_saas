@@ -56,6 +56,24 @@ static void executeCloudCommands(JsonArray cmds) {
       saveSystemConfig();
     } else if (strcmp(action, "calibrate_mq") == 0) {
       calibrateMq135CleanAir(1.0f);
+      calibrateMq2CleanAir(1.0f);
+    } else if (strcmp(action, "servo") == 0) {
+      if (cmd["sweep"].as<bool>()) {
+        triggerServoSweepTest(3200);
+      } else if (cmd["auto_alert"].is<bool>()) {
+        setServoAutoAlertEnabled(cmd["auto_alert"].as<bool>());
+        saveSystemConfig();
+      } else if (cmd["angle"].is<int>()) {
+        uint8_t ang = (uint8_t)constrain(cmd["angle"].as<int>(), 0, 180);
+        sysCfg.servoDefaultAngle = ang;
+        setServoAngle(ang, true);
+        saveSystemConfig();
+      }
+    } else if (strcmp(action, "beep_collect") == 0) {
+      bool en = cmd["enabled"].is<bool>() ? cmd["enabled"].as<bool>() : !sysCfg.collectionBeepEnabled;
+      setCollectionBeepEnabled(en);
+      saveSystemConfig();
+      if (en) triggerCollectionBeepNonBlocking();
     } else if (strcmp(action, "clear_storage") == 0) {
       clearRingBufferStorage(true);
     } else if (strcmp(action, "config") == 0) {
@@ -129,6 +147,16 @@ bool pushTelemetryToSaaSNow(bool urgentAlert) {
   doc["mq_ratio"]       = currentData.mq135_ratio;
   doc["mq_ppm_est"]     = currentData.mq135_ppm_est;
   doc["mq_cal"]         = sysCfg.mq135Calibrated;
+
+  doc["mq2_raw"]        = currentData.mq2_raw;
+  doc["mq2_voltage"]    = currentData.mq2_voltage;
+  doc["mq2_rs_kohm"]    = currentData.mq2_rs_kohm;
+  doc["mq2_ratio"]      = currentData.mq2_ratio;
+  doc["mq2_ppm_est"]    = currentData.mq2_ppm_est;
+  doc["mq2_cal"]        = sysCfg.mq2Calibrated;
+  doc["servo_angle"]    = getServoAngle();
+  doc["servo_auto"]     = sysCfg.servoAutoAlertSweep;
+  doc["collection_beep"]= sysCfg.collectionBeepEnabled;
 
   doc["tilt_active"]    = tm.active;
   doc["tilt_logic"]     = tm.rawLogicState;
