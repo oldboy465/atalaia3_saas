@@ -561,69 +561,100 @@ static float updateThermalRate(float tempC, uint32_t upSec) {
   return ((tempHistory[tempHistoryCount - 1].temp - tempHistory[0].temp) / (float)dt) * 60.0f;
 }
 
+static int32_t readAdcFastAvg4(uint8_t pin) {
+  int a = analogRead(pin);
+  int b = analogRead(pin);
+  int c = analogRead(pin);
+  int d = analogRead(pin);
+  int mn = min(min(a, b), min(c, d));
+  int mx = max(max(a, b), max(c, d));
+  return (int32_t)((a + b + c + d - mn - mx) / 2);
+}
+
 void updateFastOfflineTelemetryNonBlocking() {
   static unsigned long lastFastMs = 0;
   unsigned long now = millis();
-  // Cadencia segura: 250 ms (4 Hz) para ADC1 (LDR D35, MQ135 D34, MQ2 D32) + DHT22 cacheado (2.2s)
-  if ((now - lastFastMs) < 250UL) return;
+  // 500 ms (2 Hz) com 4 leituras ADC leves e yield() -> zero impacto no Task Watchdog (WDT)
+  if ((now - lastFastMs) < 500UL) return;
   lastFastMs = now;
+
+  // Se nao houver cliente Serial conectado (DTR/monitor fechado), evita saturar buffer UART
+  if (!Serial) return;
 
   float t = lastValidTemp;
   float h = lastValidHum;
-  if ((now - lastDhtReadMs) >= DHT_MIN_READ_INTERVAL_MS) {
-    readDhtNonBlockingSafe(t, h);
-  }
 
-  Mq135Reading mq = readMq135Detailed(t, h);
-  Mq135Reading mq2 = readMq2Detailed(t, h);
-  LdrReading ldr = readLdrDetailed();
+  // MQ-135 (D34) rapido
+  int32_t raw1 = readAdcFastAvg4(PIN_MQ135_AO);
+  float vPin1 = ((float)constrain(raw1, 0, 4095) / MQ135_ADC_MAX) * MQ135_ADC_VREF;
+  float vSens1 = constrain(vPin1 * MQ135_VOLTAGE_DIVIDER_RATIO, 0.05f, MQ135_VCC_SENSOR - 0.05f);
+  float rs1 = ((MQ135_VCC_SENSOR - vSens1) / vSens1) * MQ135_RL_KOHM;
+  float r0_1 = (sysCfg.mq135R0Kohm > 0.1f) ? sysCfg.mq135R0Kohm : MQ135_RO_DEFAULT_KOHM;
+  float ratio1 = rs1 / r0_1;
+  float ppm1 = constrain(116.602f * pow(constrain(ratio1, 0.08f, 10.0f), -2.769f), GAS_PPM_MIN_ALLOWED, GAS_PPM_MAX_ALLOWED);
+
+  // MQ-2 (D32) rapido
+  int32_t raw2 = readAdcFastAvg4(PIN_MQ2_AO);
+  float vPin2 = ((float)constrain(raw2, 0, 4095) / MQ135_ADC_MAX) * MQ135_ADC_VREF;
+  float vSens2 = constrain(vPin2 * MQ2_VOLTAGE_DIVIDER_RATIO, 0.05f, MQ135_VCC_SENSOR - 0.05f);
+  float rs2 = ((MQ135_VCC_SENSOR - vSens2) / vSens2) * MQ2_RL_KOHM;
+  float r0_2 = (sysCfg.mq2R0Kohm > 0.1f) ? sysCfg.mq2R0Kohm : MQ2_RO_DEFAULT_KOHM;
+  float ratio2 = rs2 / r0_2;
+  float ppm2 = constrain(35.0f * pow(constrain(ratio2, 0.08f, 10.0f), -2.35f), GAS_PPM_MIN_ALLOWED, GAS_PPM_MAX_ALLOWED);
+
+  // LDR (D35) rapido
+  int32_t rawL = readAdcFastAvg4(PIN_LDR_AO);
+  float vPinL = ((float)constrain(rawL, 0, 4095) / MQ135_ADC_MAX) * MQ135_ADC_VREF;
+  float vSafeL = constrain(vPinL, 0.01f, MQ135_ADC_VREF - 0.01f);
+  float rLdr = LDR_SERIES_RESISTOR_KOHM * ((MQ135_ADC_VREF - vSafeL) / vSafeL);
+  float pctL = constrain((vPinL / MQ135_ADC_VREF) * 100.0f, 0.0f, 100.0f);
+  float luxL = constrain(120.0f * pow(constrain(10.0f / max(0.05f, rLdr), 0.01f, 100.0f), 1.35f), 0.0f, 10000.0f);
 
   currentData.uptime_sec    = now / 1000UL;
-  currentData.temperature   = t;
-  currentData.humidity      = h;
-  currentData.heat_index    = calculateHeatIndex(t, h);
-  currentData.dew_point     = calculateDewPoint(t, h);
-  currentData.mq135_raw     = mq.rawAdc;
-  currentData.mq135_voltage = mq.voltagePin;
-  currentData.mq135_rs_kohm = mq.rsKohm;
-  currentData.mq135_ratio   = mq.rsR0Ratio;
-  currentData.mq135_ppm_est = mq.ppmEstimate;
-  currentData.mq2_raw       = mq2.rawAdc;
-  currentData.mq2_voltage   = mq2.voltagePin;
-  currentData.mq2_rs_kohm   = mq2.rsKohm;
-  currentData.mq2_ratio     = mq2.rsR0Ratio;
-  currentData.mq2_ppm_est   = mq2.ppmEstimate;
-  currentData.ldr_raw       = ldr.rawAdc;
-  currentData.ldr_voltage   = ldr.voltagePin;
-  currentData.ldr_pct       = ldr.lightPct;
-  currentData.ldr_lux_est   = ldr.luxEstimate;
+  currentData.mq135_raw     = raw1;
+  currentData.mq135_voltage = vPin1;
+  currentData.mq135_rs_kohm = rs1;
+  currentData.mq135_ratio   = ratio1;
+  currentData.mq135_ppm_est = ppm1;
+  currentData.mq2_raw       = raw2;
+  currentData.mq2_voltage   = vPin2;
+  currentData.mq2_rs_kohm   = rs2;
+  currentData.mq2_ratio     = ratio2;
+  currentData.mq2_ppm_est   = ppm2;
+  currentData.ldr_raw       = rawL;
+  currentData.ldr_voltage   = vPinL;
+  currentData.ldr_pct       = pctL;
+  currentData.ldr_lux_est   = luxL;
   currentData.servo_angle   = getServoAngle();
   currentData.free_heap     = ESP.getFreeHeap();
 
-  Serial.printf("USB_JSON_FAST:{\"uptime_ms\":%lu,\"temperature\":%.2f,\"humidity\":%.2f,\"dew_point\":%.2f,\"mq_raw\":%ld,\"mq_voltage\":%.3f,\"mq_ratio\":%.3f,\"mq_ppm_est\":%.1f,\"mq2_raw\":%ld,\"mq2_voltage\":%.3f,\"mq2_ratio\":%.3f,\"mq2_ppm_est\":%.1f,\"ldr_raw\":%ld,\"ldr_voltage\":%.3f,\"ldr_kohm\":%.2f,\"ldr_pct\":%.1f,\"ldr_lux_est\":%.1f,\"tilt_logic\":%d,\"tilt_active\":%d,\"tilt_events\":%lu,\"servo_angle\":%u,\"free_heap\":%lu,\"risk_name\":\"%s\"}\n",
-                (unsigned long)now,
-                currentData.temperature,
-                currentData.humidity,
-                currentData.dew_point,
-                (long)currentData.mq135_raw,
-                currentData.mq135_voltage,
-                currentData.mq135_ratio,
-                currentData.mq135_ppm_est,
-                (long)currentData.mq2_raw,
-                currentData.mq2_voltage,
-                currentData.mq2_ratio,
-                currentData.mq2_ppm_est,
-                (long)currentData.ldr_raw,
-                currentData.ldr_voltage,
-                ldr.resistanceKohm,
-                currentData.ldr_pct,
-                currentData.ldr_lux_est,
-                (int)lastStableTiltLogic,
-                (int)currentData.tilt_state,
-                (unsigned long)tiltEventCount,
-                (unsigned int)getServoAngle(),
-                (unsigned long)currentData.free_heap,
-                getRiskLevelName((RiskLevel)currentData.risk_level));
+  if (Serial.availableForWrite() >= 220) {
+    Serial.printf("USB_JSON_FAST:{\"uptime_ms\":%lu,\"temperature\":%.2f,\"humidity\":%.2f,\"dew_point\":%.2f,\"mq_raw\":%ld,\"mq_voltage\":%.3f,\"mq_ratio\":%.3f,\"mq_ppm_est\":%.1f,\"mq2_raw\":%ld,\"mq2_voltage\":%.3f,\"mq2_ratio\":%.3f,\"mq2_ppm_est\":%.1f,\"ldr_raw\":%ld,\"ldr_voltage\":%.3f,\"ldr_kohm\":%.2f,\"ldr_pct\":%.1f,\"ldr_lux_est\":%.1f,\"tilt_logic\":%d,\"tilt_active\":%d,\"tilt_events\":%lu,\"servo_angle\":%u,\"free_heap\":%lu,\"risk_name\":\"%s\"}\n",
+                  (unsigned long)now,
+                  t,
+                  h,
+                  currentData.dew_point,
+                  (long)raw1,
+                  vPin1,
+                  ratio1,
+                  ppm1,
+                  (long)raw2,
+                  vPin2,
+                  ratio2,
+                  ppm2,
+                  (long)rawL,
+                  vPinL,
+                  rLdr,
+                  pctL,
+                  luxL,
+                  (int)lastStableTiltLogic,
+                  (int)currentData.tilt_state,
+                  (unsigned long)tiltEventCount,
+                  (unsigned int)getServoAngle(),
+                  (unsigned long)currentData.free_heap,
+                  getRiskLevelName((RiskLevel)currentData.risk_level));
+  }
+  yield();
 }
 
 void executePeriodicSampling10s() {

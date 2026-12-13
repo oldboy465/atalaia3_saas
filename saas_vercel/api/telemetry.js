@@ -1,4 +1,4 @@
-import { getSql, ensureSchema } from '../lib/db.js';
+import { getSql } from '../lib/db.js';
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store, max-age=0');
@@ -7,8 +7,16 @@ export default async function handler(req, res) {
   }
 
   try {
-    await ensureSchema();
     const sql = getSql();
+
+    // Auto-migracao segura e isolada (nunca derruba a consulta)
+    try {
+      await sql`ALTER TABLE telemetry_samples ADD COLUMN IF NOT EXISTS ldr_raw INTEGER DEFAULT 0`;
+      await sql`ALTER TABLE telemetry_samples ADD COLUMN IF NOT EXISTS ldr_voltage DOUBLE PRECISION DEFAULT 0`;
+      await sql`ALTER TABLE telemetry_samples ADD COLUMN IF NOT EXISTS ldr_pct DOUBLE PRECISION DEFAULT 0`;
+      await sql`ALTER TABLE telemetry_samples ADD COLUMN IF NOT EXISTS ldr_lux_est DOUBLE PRECISION DEFAULT 0`;
+    } catch (_) {}
+
     const stationId = String(req.query.station_id || 'ATALAIA-03').slice(0, 32);
     const limit = Math.max(10, Math.min(360, parseInt(req.query.limit || '60', 10) || 60));
 
@@ -60,13 +68,16 @@ export default async function handler(req, res) {
       LIMIT ${limit}
     `;
 
-    const eventRows = await sql`
-      SELECT id, device_event_id, uptime_sec, category, severity, source, description, created_at
-      FROM device_events
-      WHERE station_id = ${stationId}
-      ORDER BY created_at DESC, id DESC
-      LIMIT 25
-    `;
+    let eventRows = [];
+    try {
+      eventRows = await sql`
+        SELECT id, device_event_id, uptime_sec, category, severity, source, description, created_at
+        FROM device_events
+        WHERE station_id = ${stationId}
+        ORDER BY created_at DESC, id DESC
+        LIMIT 25
+      `;
+    } catch (_) {}
 
     const latest = latestRows[0] || null;
     let online = false;
@@ -75,7 +86,6 @@ export default async function handler(req, res) {
       online = ageMs < 45000;
     }
 
-    // Ordena cronologicamente e entrega tanto chaves completas quanto aliases curtos
     const orderedSeries = seriesRows.reverse().map((r, idx) => ({
       id: r.id,
       sample_seq: r.sample_seq ?? (idx + 1),

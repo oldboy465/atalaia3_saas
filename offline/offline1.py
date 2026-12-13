@@ -155,16 +155,16 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       <div class="brand">
         <div class="dot" id="usbDot"></div>
         <div>
-          <h1>ATALAIA 3 <span class="tag">HIGH-SPEED OFFLINE 4 Hz (250 ms) • 8 GRÁFICOS</span></h1>
+          <h1>ATALAIA 3 <span class="tag">HIGH-SPEED OFFLINE 2 Hz (500 ms Anti-WDT) • 8 GRÁFICOS</span></h1>
           <small id="usbMeta">Stream USB 250ms (LDR D35 / MQ135 D34 / MQ2 D32) + DHT22 (D4 @ 2.2s)</small>
         </div>
       </div>
       <div class="controls">
-        <button class="btn pri" id="btnConnectUsb">Conectar USB (4 Hz)</button>
+        <button class="btn pri" id="btnConnectUsb">Conectar USB (2 Hz)</button>
         <button class="btn err" id="btnDisconnectUsb" style="display:none">Desconectar USB</button>
         <input type="text" id="espLocalIp" value="192.168.4.1" style="width:112px" />
         <button class="btn ok" id="btnPollLocal">HTTP Rápido: OFF</button>
-        <button class="btn" id="btnToggleSim">Simulador 4Hz: OFF</button>
+        <button class="btn" id="btnToggleSim">Simulador 2Hz: OFF</button>
         <select id="selWin">
           <option value="80">80 pts (~20s)</option>
           <option value="160" selected>160 pts (~40s)</option>
@@ -490,8 +490,8 @@ HTML_CONTENT = r"""<!DOCTYPE html>
         btn.className = 'btn ok';
       } else {
         pollFastHttp();
-        state.localHttpTimer = setInterval(pollFastHttp, 300);
-        btn.textContent = 'HTTP Rápido: ON (300ms)';
+        state.localHttpTimer = setInterval(pollFastHttp, 500);
+        btn.textContent = 'HTTP Rápido: ON (500ms)';
         btn.className = 'btn warn';
       }
     }
@@ -501,7 +501,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       if (state.simTimer) {
         clearInterval(state.simTimer);
         state.simTimer = null;
-        btn.textContent = 'Simulador 4Hz: OFF';
+        btn.textContent = 'Simulador 2Hz: OFF';
       } else {
         let s = 0;
         const step = () => {
@@ -518,8 +518,8 @@ HTML_CONTENT = r"""<!DOCTYPE html>
           });
         };
         step();
-        state.simTimer = setInterval(step, 250);
-        btn.textContent = 'Simulador 4Hz: ON (250ms)';
+        state.simTimer = setInterval(step, 500);
+        btn.textContent = 'Simulador 2Hz: ON (250ms)';
       }
     }
 

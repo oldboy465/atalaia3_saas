@@ -307,7 +307,10 @@ async function pollTelemetry() {
     const lim = document.getElementById('selLimit').value || 60;
     const r = await fetch(`/api/telemetry?station_id=ATALAIA-03&limit=${lim}`, { cache: 'no-store' });
     const d = await r.json();
-    if (!d.ok) return;
+    if (!d.ok) {
+      document.getElementById('metaInfo').textContent = 'Erro API Neon: ' + (d.error || r.status);
+      return;
+    }
 
     const dot = document.getElementById('onlineDot');
     if (d.online) dot.classList.add('on'); else dot.classList.remove('on');
