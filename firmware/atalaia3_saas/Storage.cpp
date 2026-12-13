@@ -165,8 +165,9 @@ void resetSystemConfigToDefaults() {
   sysCfg.masterSoundEnabled   = true;
   sysCfg.alarmsAudioEnabled   = true;
   sysCfg.tiltSoundEnabled     = true;
+  sysCfg.nightMuteEnabled     = false;
   sysCfg.collectionBeepEnabled= true;
-  sysCfg.beepPulseMs          = 35;
+  sysCfg.beepPulseMs          = 110;
 
   sysCfg.ledGreenMode        = LED_G_AUTO;
   sysCfg.ledBlueMode         = LED_B_AUTO;
@@ -242,8 +243,9 @@ void loadSystemConfig() {
     sysCfg.masterSoundEnabled   = doc["snd_master"] | true;
     sysCfg.alarmsAudioEnabled   = doc["snd_alarms"] | true;
     sysCfg.tiltSoundEnabled     = doc["snd_tilt"] | true;
+    sysCfg.nightMuteEnabled     = doc["snd_night"] | false;
     sysCfg.collectionBeepEnabled= doc["snd_col"] | true;
-    sysCfg.beepPulseMs          = doc["snd_pulse"] | 35;
+    sysCfg.beepPulseMs          = doc["snd_pulse"] | 110;
 
     sysCfg.ledGreenMode        = doc["led_g_mode"] | LED_G_AUTO;
     sysCfg.ledBlueMode         = doc["led_b_mode"] | LED_B_AUTO;
@@ -322,6 +324,7 @@ bool saveSystemConfig() {
   doc["snd_master"]   = sysCfg.masterSoundEnabled;
   doc["snd_alarms"]   = sysCfg.alarmsAudioEnabled;
   doc["snd_tilt"]     = sysCfg.tiltSoundEnabled;
+  doc["snd_night"]    = sysCfg.nightMuteEnabled;
   doc["snd_col"]      = sysCfg.collectionBeepEnabled;
   doc["snd_pulse"]    = sysCfg.beepPulseMs;
 

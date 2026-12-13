@@ -85,7 +85,7 @@
 #define LEDC_CH_LED_VERDE           0
 #define LEDC_CH_LED_AZUL            1
 #define LEDC_CH_LED_VERMELHO        2
-#define LEDC_CH_SERVO_SG90          3
+#define LEDC_CH_SERVO_SG90          4
 #define PWM_FREQ_LED                5000
 #define PWM_RES_BITS                8
 #define PWM_FREQ_SERVO              50
@@ -324,6 +324,7 @@ struct SystemConfig {
   bool     masterSoundEnabled;
   bool     alarmsAudioEnabled;
   bool     tiltSoundEnabled;
+  bool     nightMuteEnabled;
   bool     collectionBeepEnabled;
   uint16_t beepPulseMs;
 

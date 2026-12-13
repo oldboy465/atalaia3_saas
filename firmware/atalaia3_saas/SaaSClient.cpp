@@ -46,7 +46,7 @@ static void executeCloudCommands(JsonArray cmds) {
       else if (strcmp(t, "countdown") == 0) triggerAudioTest(SR_TEST_COUNTDOWN, 3800);
       else if (strcmp(t, "gas") == 0) triggerAudioTest(SR_TEST_GAS, 2500);
       else if (strcmp(t, "long") == 0) triggerAudioTest(SR_TEST_LONG_BEEP, 900);
-      else triggerAudioTest(SR_TEST_SHORT_BEEP, 250);
+      else triggerAudioTest(SR_TEST_SHORT_BEEP, 350);
     } else if (strcmp(action, "led") == 0) {
       const char* color = cmd["led"] | "";
       int mode = cmd["mode"] | 0;
@@ -78,6 +78,10 @@ static void executeCloudCommands(JsonArray cmds) {
     } else if (strcmp(action, "tilt_sound") == 0) {
       bool en = cmd["enabled"].is<bool>() ? cmd["enabled"].as<bool>() : !sysCfg.tiltSoundEnabled;
       setTiltSoundEnabled(en);
+      saveSystemConfig();
+    } else if (strcmp(action, "night_mute") == 0) {
+      bool en = cmd["enabled"].is<bool>() ? cmd["enabled"].as<bool>() : !sysCfg.nightMuteEnabled;
+      setNightMuteEnabled(en);
       saveSystemConfig();
     } else if (strcmp(action, "clear_storage") == 0) {
       clearRingBufferStorage(true);
@@ -163,6 +167,7 @@ bool pushTelemetryToSaaSNow(bool urgentAlert) {
   doc["servo_auto"]     = sysCfg.servoAutoAlertSweep;
   doc["collection_beep"]= sysCfg.collectionBeepEnabled;
   doc["tilt_sound"]     = sysCfg.tiltSoundEnabled;
+  doc["night_mute"]     = sysCfg.nightMuteEnabled;
 
   doc["tilt_active"]    = tm.active;
   doc["tilt_logic"]     = tm.rawLogicState;

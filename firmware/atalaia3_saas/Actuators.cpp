@@ -19,11 +19,12 @@ static unsigned long tempMuteEndMs     = 0;
 // Feedback curto não-bloqueante de coleta
 static unsigned long shortBeepEndMs    = 0;
 
-// Estado do Servo Motor SG90 (D13)
+// Estado do Servo Motor SG90 (D13 - Timer 2 exclusivo)
 static uint8_t       currentServoAngle = 90;
 static bool          servoSweepActive  = false;
 static unsigned long servoSweepEndMs   = 0;
 static unsigned long lastServoStepMs   = 0;
+static unsigned long servoHoldUntilMs  = 0;
 static int           servoSweepDir     = 15;
 
 // Estado físico atual dos 3 LEDs (para telemetria actuators_mask)
@@ -96,6 +97,8 @@ static void writeServoPulseUs(uint32_t pulseUs) {
 void setServoAngle(uint8_t angle, bool logEvt) {
   uint8_t safeAngle = (uint8_t)constrain((int)angle, 0, 180);
   currentServoAngle = safeAngle;
+  servoSweepActive = false;
+  servoHoldUntilMs = millis() + 650UL;
   uint32_t pulseUs = SERVO_MIN_US + (((uint32_t)safeAngle * (SERVO_MAX_US - SERVO_MIN_US)) / 180UL);
   writeServoPulseUs(pulseUs);
   if (logEvt) {
@@ -146,6 +149,15 @@ void actuatorsInit() {
   setLedBlueRaw(0);
   setLedRedRaw(0);
   setServoAngle(90, false);
+
+  // Confirmacao sonora dupla de boot no D14
+  digitalWrite(PIN_BUZZER_5V, HIGH);
+  delay(85);
+  digitalWrite(PIN_BUZZER_5V, LOW);
+  delay(75);
+  digitalWrite(PIN_BUZZER_5V, HIGH);
+  delay(85);
+  digitalWrite(PIN_BUZZER_5V, LOW);
 }
 
 uint8_t getActuatorsStateMask() {
@@ -214,14 +226,14 @@ void triggerCollectionBeepNonBlocking() {
   }
   if (isTemporaryMuteActive()) return;
   if (activeSoundMode != SR_IDLE || manualTestMode != SR_IDLE) return;
-  // Silencio noturno automatico entre 22:00 e 06:59 quando relogio NTP estiver ativo
-  if (ntpSynced) {
+  // Silencio noturno opcional controlado pelo usuario (22:00 as 06:59)
+  if (sysCfg.nightMuteEnabled && ntpSynced) {
     struct tm tmNow;
     if (getLocalTime(&tmNow, 5)) {
       if (tmNow.tm_hour >= 22 || tmNow.tm_hour < 7) return;
     }
   }
-  uint32_t pulse = constrain((uint32_t)sysCfg.beepPulseMs, 25UL, 60UL);
+  uint32_t pulse = constrain((uint32_t)sysCfg.beepPulseMs, 95UL, 180UL);
   shortBeepEndMs = millis() + pulse;
   setBuzzerRaw(true);
 }
@@ -289,8 +301,10 @@ void stopSensorFailAlarm() {
 // TESTES MANUAIS DE ÁUDIO (ISOLADOS DOS ALARMES REAIS)
 // ============================================================================
 void triggerAudioTest(SoundRiskMode testMode, uint32_t durationMs) {
+  tempMuteEndMs = 0;
+  sysCfg.masterSoundEnabled = true;
   manualTestMode   = testMode;
-  manualTestEndMs  = millis() + constrain(durationMs, 150UL, 10000UL);
+  manualTestEndMs  = millis() + constrain(durationMs, 250UL, 10000UL);
   countdownStartMs = millis();
   soundStepCounter = 0;
   soundNextStepMs  = millis();
@@ -330,6 +344,13 @@ void setTiltSoundEnabled(bool enabled) {
   }
   logSystemEvent(EVT_AUDIO, 0,
                  enabled ? "Som exclusivo do SW-520D ATIVADO." : "Som exclusivo do SW-520D DESATIVADO (demais sons ativos).",
+                 "AUDIO");
+}
+
+void setNightMuteEnabled(bool enabled) {
+  sysCfg.nightMuteEnabled = enabled;
+  logSystemEvent(EVT_AUDIO, 0,
+                 enabled ? "Bloqueio sonoro noturno (22h-07h) ATIVADO." : "Bloqueio sonoro noturno DESATIVADO.",
                  "AUDIO");
 }
 
@@ -411,6 +432,9 @@ void updateActuatorsNonBlocking() {
       if (nextAng <= 10)  { nextAng = 10;  servoSweepDir = 20; }
       setServoAngle((uint8_t)nextAng, false);
     }
+  } else if (servoHoldUntilMs > 0 && now < servoHoldUntilMs) {
+    uint32_t pulseUs = SERVO_MIN_US + (((uint32_t)currentServoAngle * (SERVO_MAX_US - SERVO_MIN_US)) / 180UL);
+    writeServoPulseUs(pulseUs);
   } else if (sysCfg.servoAutoAlertSweep && criticalOrAlert) {
     if (now - lastServoStepMs >= 320UL) {
       lastServoStepMs = now;

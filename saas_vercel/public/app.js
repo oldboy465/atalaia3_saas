@@ -50,11 +50,12 @@ function setupTooltips() {
   }, { passive: true });
 }
 
-function setServoPreset(ang) {
+function setServoPreset(ang, autoSend = false) {
   const sl = document.getElementById('servoSlider');
   const lbl = document.getElementById('servoTargetLbl');
   if (sl) sl.value = ang;
   if (lbl) lbl.textContent = `${ang}°`;
+  if (autoSend) sendCmd('servo', { angle: Number(ang) });
 }
 
 function classifyAirQuality(l) {
@@ -373,7 +374,7 @@ async function poll() {
 
       document.getElementById('bAudioMode').textContent = l.buzzer_muted ? 'MUDO' : 'ATIVO';
       document.getElementById('kAudio').textContent = l.tilt_sound ? 'SW SOM ON' : 'SW SOM OFF';
-      document.getElementById('kAudioSub').textContent = `Coleta: ${l.collection_beep ? '35ms' : 'OFF'}`;
+      document.getElementById('kAudioSub').textContent = `Coleta: ${l.collection_beep ? '110ms' : 'OFF'} | Noite: ${l.night_mute ? 'MUDO' : '24h'}`;
 
       document.getElementById('bRssi').textContent = `${l.wifi_rssi} dBm`;
       document.getElementById('kHeap').textContent = `${Math.round(l.free_heap / 1024)} KB`;
@@ -413,6 +414,9 @@ document.addEventListener('DOMContentLoaded', () => {
   if (sl) {
     sl.addEventListener('input', () => {
       document.getElementById('servoTargetLbl').textContent = `${sl.value}°`;
+    });
+    sl.addEventListener('change', () => {
+      sendCmd('servo', { angle: Number(sl.value) });
     });
   }
   poll();
