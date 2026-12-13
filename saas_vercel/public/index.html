@@ -2,72 +2,112 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ATALAIA 3 — TELEMETRIA ANALÍTICA &amp; CONTROLE v6.2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>ATALAIA 3 — INTELLIGENCE &amp; TELEMETRY SUITE v6.3</title>
   <link rel="stylesheet" href="/style.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 <body>
   <div class="shell">
+    <!-- TOPBAR -->
     <header class="topbar">
       <div class="brand-area">
-        <div class="logo-dot"></div>
+        <div class="pulse-ring"></div>
         <div>
-          <h1>ATALAIA 3 <span class="tag">ANALÍTICA v6.2</span></h1>
+          <h1>ATALAIA 3 <span class="tag">SUITE v6.3</span></h1>
           <small id="metaInfo">Sincronizando telemetria serverless...</small>
         </div>
       </div>
       <div class="top-actions">
-        <span class="pill" id="connPill">OFFLINE</span>
-        <span class="pill" id="riskPill">RISCO: --</span>
-        <span class="pill" id="authPill">VISITANTE</span>
-        <input type="password" id="adminPass" placeholder="Senha Mestre" />
-        <button class="btn pri" id="btnLogin">Entrar</button>
-        <button class="btn" id="btnLogout" style="display:none">Sair</button>
+        <span class="pill" id="connPill" data-tip="Status da última comunicação HTTP POST recebida do ESP32">OFFLINE</span>
+        <span class="pill" id="riskPill" data-tip="Classificação global de risco calculada pelo motor AtalaiaModel no ESP32">RISCO: --</span>
+        <span class="pill" id="authPill" data-tip="Nível de acesso atual. Faça login para enviar comandos remotos">VISITANTE</span>
+        <input type="password" id="adminPass" placeholder="Senha Admin" aria-label="Senha Administrativa" />
+        <button class="btn pri" id="btnLogin" data-tip="Autentica sessão administrativa por 4 horas">Entrar</button>
+        <button class="btn" id="btnLogout" style="display:none" data-tip="Encerra a sessão administrativa atual">Sair</button>
       </div>
     </header>
 
-    <!-- 8 KPIS PRIMÁRIOS COM INDICADORES DERIVADOS -->
+    <!-- FAIXAS DE QUALIDADE DO AR & CONFORTO TÉRMICO (CLASSIFICAÇÃO COMBINADA) -->
+    <section class="air-banner-grid">
+      <div class="air-card" id="cardAirCombined" data-tip="Índice composto que cruza a razão Rs/R0 do MQ-135 (VOCs/CO2/NH3) e do MQ-2 (GLP/Fumaça/Metano) com penalidade higrométrica">
+        <div class="air-head">
+          <span class="air-lbl">QUALIDADE DO AR COMBINADA (MQ-135 + MQ-2)</span>
+          <span class="air-badge" id="badgeAirCombined">--</span>
+        </div>
+        <div class="air-val" id="valAirCombined">Calculando índice...</div>
+        <div class="air-sub" id="subAirCombined">Aguardando telemetria dos dois sensores químicos</div>
+      </div>
+
+      <div class="air-card" id="cardAirMq135" data-tip="Faixa qualitativa baseada exclusivamente no sensor MQ-135 (D34): sensível a amônia, benzeno, álcool, fumaça e CO2">
+        <div class="air-head">
+          <span class="air-lbl">FAIXA MQ-135 • AR &amp; VOLÁTEIS (D34)</span>
+          <span class="air-badge" id="badgeAirMq135">--</span>
+        </div>
+        <div class="air-val" id="valAirMq135">-- Rs/R0</div>
+        <div class="air-sub" id="subAirMq135">Estimativa: -- PPM | ADC: --</div>
+      </div>
+
+      <div class="air-card" id="cardAirMq2" data-tip="Faixa qualitativa baseada exclusivamente no sensor MQ-2 (D35): alta sensibilidade a GLP, propano, butano, hidrogênio e fumaça">
+        <div class="air-head">
+          <span class="air-lbl">FAIXA MQ-2 • COMBUSTÍVEIS &amp; FUMAÇA (D35)</span>
+          <span class="air-badge" id="badgeAirMq2">--</span>
+        </div>
+        <div class="air-val" id="valAirMq2">-- Rs/R0</div>
+        <div class="air-sub" id="subAirMq2">GLP/Fumaça: -- PPM | ADC: --</div>
+      </div>
+
+      <div class="air-card" id="cardPsychro" data-tip="Diagnóstico termo-higrométrico cruzando Temperatura, Umidade Relativa, Ponto de Orvalho e Índice de Calor (Heat Index)">
+        <div class="air-head">
+          <span class="air-lbl">ÍNDICE PSICROMÉTRICO &amp; CONFORTO (D4)</span>
+          <span class="air-badge" id="badgePsychro">--</span>
+        </div>
+        <div class="air-val" id="valPsychro">--.- °C</div>
+        <div class="air-sub" id="subPsychro">Orvalho: -- °C | Spread: -- °C</div>
+      </div>
+    </section>
+
+    <!-- 8 KPIS PRIMÁRIOS -->
     <section class="kpis">
-      <div class="kpi">
-        <div class="kpi-top"><span class="lbl">Temperatura (DHT22 • D4)</span><span class="badge-mini" id="bTempTrend">--</span></div>
+      <div class="kpi" data-tip="Temperatura ambiente medida pelo DHT22 no pino D4 e derivada térmica dT/dt em °C/min">
+        <div class="kpi-top"><span class="lbl">Temperatura (D4)</span><span class="badge-mini" id="bTempTrend">--</span></div>
         <strong id="kTemp">--.- °C</strong>
-        <small id="kTempSub">dT/dt: -- °C/m | Orvalho: -- °C</small>
+        <small id="kTempSub">dT/dt: -- °C/m</small>
       </div>
-      <div class="kpi">
-        <div class="kpi-top"><span class="lbl">Umidade &amp; Psicrometria (D4)</span><span class="badge-mini" id="bComfort">--</span></div>
+      <div class="kpi" data-tip="Umidade relativa do ar (%) e diferença (Spread) entre temperatura ambiente e ponto de orvalho">
+        <div class="kpi-top"><span class="lbl">Umidade (D4)</span><span class="badge-mini" id="bComfort">--</span></div>
         <strong id="kHum">--.- %</strong>
-        <small id="kDew">Sensação: --.- °C | Spread: -- °C</small>
+        <small id="kDew">Spread Orvalho: -- °C</small>
       </div>
-      <div class="kpi">
-        <div class="kpi-top"><span class="lbl">MQ-135 Ar/VOC (D34)</span><span class="badge-mini" id="bMq135">ADC --</span></div>
-        <strong id="kMq">-.-- Rs/R0</strong>
-        <small id="kMqSub">Est.: -- PPM | Tensão: -.--V</small>
+      <div class="kpi" data-tip="Razão Rs/R0 do MQ-135 (D34). Valores próximos ou acima de 1.0 indicam ar limpo; quedas indicam presença de poluentes">
+        <div class="kpi-top"><span class="lbl">MQ-135 (D34)</span><span class="badge-mini" id="bMq135">ADC --</span></div>
+        <strong id="kMq">-.--</strong>
+        <small id="kMqSub">Est.: -- PPM</small>
       </div>
-      <div class="kpi">
-        <div class="kpi-top"><span class="lbl">MQ-2 Gás/Fumaça (D35)</span><span class="badge-mini" id="bMq2">ADC --</span></div>
-        <strong id="kMq2">-.-- Rs/R0</strong>
-        <small id="kMq2Sub">GLP: -- PPM | Tensão: -.--V</small>
+      <div class="kpi" data-tip="Razão Rs/R0 do MQ-2 (D35) para gases inflamáveis e fumaça. Linha de base em ar limpo ~1.0">
+        <div class="kpi-top"><span class="lbl">MQ-2 (D35)</span><span class="badge-mini" id="bMq2">ADC --</span></div>
+        <strong id="kMq2">-.--</strong>
+        <small id="kMq2Sub">GLP: -- PPM</small>
       </div>
-      <div class="kpi">
-        <div class="kpi-top"><span class="lbl">SW-520D Inclinação (D23)</span><span class="badge-mini" id="bTiltState">--</span></div>
+      <div class="kpi" data-tip="Sensor de inclinação SW-520D no pino D23 com filtro majoritário de 7 amostras, janela de 3.5s e cooldown de 8s">
+        <div class="kpi-top"><span class="lbl">SW-520D (D23)</span><span class="badge-mini" id="bTiltState">--</span></div>
         <strong id="kTilt">ESTÁVEL</strong>
         <small id="kCls">--</small>
       </div>
-      <div class="kpi">
+      <div class="kpi" data-tip="Posição angular atual do micro servo SG90 no pino PWM D13 (0° a 180°)">
         <div class="kpi-top"><span class="lbl">Servo SG90 (D13)</span><span class="badge-mini" id="bServoMode">MANUAL</span></div>
         <strong id="kServo">90°</strong>
-        <small id="kServoSub">PWM 50Hz • Eixo Central</small>
+        <small id="kServoSub">PWM 50Hz</small>
       </div>
-      <div class="kpi">
-        <div class="kpi-top"><span class="lbl">Áudio &amp; Coleta (D14)</span><span class="badge-mini" id="bAudioMode">--</span></div>
-        <strong id="kAudio">SUAVE</strong>
-        <small id="kAudioSub">Bip Coleta: -- | Mudo: --</small>
+      <div class="kpi" data-tip="Estado independente do Buzzer 5V (D14): controla separadamente o bip suave de coleta (35ms) e o som do SW-520D">
+        <div class="kpi-top"><span class="lbl">Buzzer (D14)</span><span class="badge-mini" id="bAudioMode">--</span></div>
+        <strong id="kAudio">--</strong>
+        <small id="kAudioSub">SW Som: -- | Coleta: --</small>
       </div>
-      <div class="kpi">
-        <div class="kpi-top"><span class="lbl">SoC ESP32 &amp; Flash</span><span class="badge-mini" id="bRssi">-- dBm</span></div>
+      <div class="kpi" data-tip="Memória RAM livre (Heap), temperatura interna do silício ESP32 e ocupação do Ring Buffer circular de 4.320 registros">
+        <div class="kpi-top"><span class="lbl">ESP32 &amp; Flash</span><span class="badge-mini" id="bRssi">-- dBm</span></div>
         <strong id="kHeap">--- KB</strong>
-        <small id="kStore">CPU: -- °C | Buffer: 0/4320</small>
+        <small id="kStore">CPU: -- °C | 0/4320</small>
       </div>
     </section>
 
@@ -77,31 +117,31 @@
         <div class="card-head">
           <h2>Série Temporal, Derivadas e Tendência</h2>
           <div class="row">
-            <select id="selMetric">
+            <select id="selMetric" data-tip="Alterne entre variáveis brutas, indicadores psicrométricos, gases em PPM ou derivadas de 1ª ordem">
               <option value="multi" selected>Multivariada (Temp + Umid + MQ-135/MQ-2)</option>
               <option value="temp_psychro">Térmica (Temp + Orvalho + Sensação)</option>
               <option value="gases_ppm">Gases Estimados (MQ-135 vs MQ-2 PPM)</option>
-              <option value="derivatives">Derivadas 1ª Ordem (ΔTemp / ΔRsR0)</option>
+              <option value="derivatives">Derivadas 1ª Ordem (ΔTemp / ΔMQ-2)</option>
             </select>
-            <select id="selLimit">
+            <select id="selLimit" data-tip="Quantidade de amostras históricas carregadas do Neon Postgres">
               <option value="60">60 pts (10m)</option>
               <option value="180" selected>180 pts (30m)</option>
               <option value="360">360 pts (1h)</option>
               <option value="1000">1000 pts</option>
             </select>
-            <button class="btn" id="btnCsv">Exportar CSV</button>
-            <button class="btn" id="btnWpp">WhatsApp</button>
+            <button class="btn" id="btnCsv" data-tip="Baixa planilha CSV UTF-8 com todos os dados brutos e calculados da janela">CSV</button>
+            <button class="btn" id="btnWpp" data-tip="Copia boletim técnico formatado para colar no WhatsApp">WhatsApp</button>
           </div>
         </div>
         <div class="chart-box"><canvas id="mainChart"></canvas></div>
       </div>
 
       <div class="card">
-        <h2>Central de Atuação &amp; Proteção Acústica</h2>
+        <h2>Central de Atuação &amp; Controle Acústico Granular</h2>
 
-        <div class="servo-panel">
+        <div class="servo-panel" data-tip="Controle angular direto do Servo SG90 (pino D13). O comando é entregue ao ESP32 em até 10 segundos">
           <div class="servo-head">
-            <span>Posicionamento Servo SG90 (<strong>D13</strong>)</span>
+            <span>Servo Motor SG90 (<strong>D13</strong>)</span>
             <strong id="servoTargetLbl">90°</strong>
           </div>
           <input type="range" id="servoSlider" min="0" max="180" value="90" />
@@ -111,53 +151,57 @@
             <button class="btn pri" onclick="setServoPreset(90)">90°</button>
             <button class="btn" onclick="setServoPreset(135)">135°</button>
             <button class="btn" onclick="setServoPreset(180)">180°</button>
-            <button class="btn ok" onclick="sendCmd('servo',{angle:Number(document.getElementById('servoSlider').value)})">Aplicar</button>
-            <button class="btn warn" onclick="sendCmd('servo',{sweep:true})">Varredura</button>
+            <button class="btn ok" onclick="sendCmd('servo',{angle:Number(document.getElementById('servoSlider').value)})" data-tip="Envia o ângulo escolhido no slider para o SG90">Aplicar</button>
+            <button class="btn warn" onclick="sendCmd('servo',{sweep:true})" data-tip="Executa varredura de teste entre 10° e 170° por 3 segundos">Varredura</button>
           </div>
         </div>
 
         <div class="cmd-grid">
-          <button class="btn ok" onclick="sendCmd('arm_tilt')">Armar SW-520D (D23)</button>
-          <button class="btn warn" onclick="sendCmd('disarm_tilt')">Desarmar SW-520D</button>
-          <button class="btn ok" onclick="sendCmd('beep_collect',{enabled:true})">Bip Coleta Suave ON</button>
-          <button class="btn warn" onclick="sendCmd('beep_collect',{enabled:false})">Bip Coleta OFF</button>
-          <button class="btn err" onclick="sendCmd('mute')">Silenciar Tudo (5m)</button>
-          <button class="btn ok" onclick="sendCmd('unmute')">Reativar Áudio</button>
-          <button class="btn" onclick="sendCmd('tilt_pattern',{pattern:0})">Toque Cadenciado</button>
-          <button class="btn" onclick="sendCmd('tilt_pattern',{pattern:1})">Toque Progressivo</button>
-          <button class="btn" onclick="sendCmd('test_audio',{type:'short'})">Testar Bip Coleta (35ms)</button>
-          <button class="btn" onclick="sendCmd('test_audio',{type:'ambulance'})">Testar Alarme SW</button>
-          <button class="btn" onclick="sendCmd('led',{led:'green',mode:0,pwm:160})">LED Verde Auto (D25)</button>
-          <button class="btn" onclick="sendCmd('led',{led:'blue',mode:0,pwm:180})">LED Azul Auto (D26)</button>
-          <button class="btn" onclick="sendCmd('led',{led:'red',mode:0,pwm:220})">LED Vermelho Auto (D27)</button>
-          <button class="btn warn" onclick="sendCmd('calibrate_mq')">Calibrar MQ-135 + MQ-2</button>
-          <button class="btn err" onclick="if(confirm('Limpar Flash do ESP32?')) sendCmd('clear_storage')">Limpar Flash ESP32</button>
-          <button class="btn err" onclick="if(confirm('Reiniciar ESP32?')) sendCmd('reboot')">Reiniciar ESP32</button>
+          <button class="btn ok" onclick="sendCmd('tilt_sound',{enabled:true})" data-tip="Ativa o alerta sonoro no buzzer quando o sensor de inclinação SW-520D (D23) detectar movimento">Som SW-520D ON</button>
+          <button class="btn warn" onclick="sendCmd('tilt_sound',{enabled:false})" data-tip="Desliga APENAS o som do SW-520D (D23). O bip de coleta e alarmes de gás/temperatura continuam funcionando normalmente">Som SW-520D OFF</button>
+
+          <button class="btn ok" onclick="sendCmd('arm_tilt')" data-tip="Habilita o monitoramento e registro de eventos do sensor de inclinação SW-520D (D23)">Armar SW-520D</button>
+          <button class="btn warn" onclick="sendCmd('disarm_tilt')" data-tip="Desarma completamente a detecção de inclinação do SW-520D (D23)">Desarmar SW-520D</button>
+
+          <button class="btn ok" onclick="sendCmd('beep_collect',{enabled:true})" data-tip="Ativa o pulso curto e suave (35ms) a cada coleta de 10s (silenciado automaticamente entre 22h e 07h)">Bip Coleta ON</button>
+          <button class="btn warn" onclick="sendCmd('beep_collect',{enabled:false})" data-tip="Desativa o bip curto de coleta a cada 10s">Bip Coleta OFF</button>
+
+          <button class="btn err" onclick="sendCmd('mute')" data-tip="Silencia TODOS os sons do buzzer D14 por 5 minutos">Silenciar Tudo (5m)</button>
+          <button class="btn ok" onclick="sendCmd('unmute')" data-tip="Cancela o silenciamento temporário e reativa o áudio geral">Reativar Áudio</button>
+
+          <button class="btn" onclick="sendCmd('test_audio',{type:'short'})" data-tip="Emite um pulso de teste de 35ms idêntico ao bip de coleta">Testar Bip Coleta</button>
+          <button class="btn" onclick="sendCmd('test_audio',{type:'ambulance'})" data-tip="Emite o toque triplo cadenciado usado no alarme do SW-520D">Testar Toque SW</button>
+
+          <button class="btn" onclick="sendCmd('led',{led:'green',mode:0,pwm:160})" data-tip="Coloca o LED Verde (D25) em modo respiração automática">LED Verde Auto</button>
+          <button class="btn" onclick="sendCmd('led',{led:'blue',mode:0,pwm:180})" data-tip="Coloca o LED Azul (D26) em pulso automático de sincronização">LED Azul Auto</button>
+
+          <button class="btn warn" onclick="sendCmd('calibrate_mq')" data-tip="Define a resistência atual como linha de base R0 de ar limpo para MQ-135 (D34) e MQ-2 (D35)">Calibrar MQ-135 + MQ-2</button>
+          <button class="btn err" onclick="if(confirm('Reiniciar ESP32?')) sendCmd('reboot')" data-tip="Salva o lote em Flash e reinicia o microcontrolador ESP32 remotamente">Reiniciar ESP32</button>
         </div>
         <div id="pendingBox" class="pending-box">Nenhum comando pendente na fila.</div>
       </div>
     </div>
 
-    <!-- PAINEL ESTATÍSTICO AVANÇADO (MOMENTOS, QUANTIS, IC95%, DERIVADAS E CORRELAÇÕES) -->
+    <!-- ESTATÍSTICA AVANÇADA + ANÁLISE COMBINADA TEMP × UMIDADE × GASES -->
     <div class="card" style="margin-bottom:14px">
       <div class="card-head">
-        <h2>Análise Estatística Avançada, Derivadas e Correlações da Janela</h2>
+        <h2>Estatística Avançada, Derivadas e Correlações Multivariadas</h2>
         <div class="row" id="corrBadges"></div>
       </div>
       <div class="table-wrap">
         <table class="stats-table">
           <thead>
             <tr>
-              <th>Variável</th>
-              <th>Último</th>
-              <th>Média ± DP</th>
-              <th>Mediana (IIQ)</th>
-              <th>Mín — Máx</th>
-              <th>CV (%)</th>
-              <th>Assimetria / Curtose</th>
-              <th>IC 95% Média</th>
-              <th>Derivada Média (Δ/amostra)</th>
-              <th>Inclinação OLS (/min)</th>
+              <th data-tip="Variável ambiental ou química monitorada na janela selecionada">Variável</th>
+              <th data-tip="Valor mais recente registrado pelo ESP32">Último</th>
+              <th data-tip="Média aritmética e Desvio-Padrão amostral (s)">Média ± DP</th>
+              <th data-tip="Mediana (P50) e Intervalo Interquartil (IIQ = Q3 - Q1), robustos contra outliers">Mediana (IIQ)</th>
+              <th data-tip="Valores mínimo e máximo observados na janela">Mín — Máx</th>
+              <th data-tip="Coeficiente de Variação (DP / Média × 100): mede dispersão relativa">CV (%)</th>
+              <th data-tip="Assimetria (Skewness) e Curtose em excesso (Kurtosis) da distribuição">Assim. / Curt.</th>
+              <th data-tip="Intervalo de Confiança de 95% para a média populacional (μ ± 1.96 × EP)">IC 95% Média</th>
+              <th data-tip="Taxa média de variação de 1ª ordem entre amostras consecutivas (Δy)">Derivada (Δ/am)</th>
+              <th data-tip="Coeficiente angular da regressão linear por Mínimos Quadrados Ordinários (OLS) por minuto">Tendência OLS</th>
             </tr>
           </thead>
           <tbody id="advStatsBody"></tbody>
@@ -165,7 +209,7 @@
       </div>
     </div>
 
-    <!-- MATRIZ DE HARDWARE + DADOS BRUTOS ABSOLUTOS E TRABALHADOS -->
+    <!-- MATRIZ DE HARDWARE + EVENTOS -->
     <div class="grid-main">
       <div class="card">
         <h2>Matriz de Hardware &amp; Diagnóstico Elétrico (ESP32 30 Pinos)</h2>
@@ -183,10 +227,10 @@
       </div>
     </div>
 
-    <!-- TABELA DE DADOS BRUTOS ABSOLUTOS E INDICADORES TRABALHADOS -->
+    <!-- TABELA DE DADOS BRUTOS ABSOLUTOS E TRABALHADOS -->
     <div class="card" style="margin-top:14px">
       <div class="card-head">
-        <h2>Telemetria Granular: Dados Brutos Absolutos (ADC / Tensão / Rs) e Indicadores Trabalhados</h2>
+        <h2>Telemetria Granular: Dados Brutos Absolutos (ADC) &amp; Indicadores Trabalhados</h2>
         <small>Últimas 20 amostras sincronizadas</small>
       </div>
       <div class="table-wrap">
@@ -203,7 +247,7 @@
               <th>MQ135 Rs/R0</th>
               <th>MQ2 ADC</th>
               <th>MQ2 Rs/R0</th>
-              <th>MQ2 Est.</th>
+              <th>MQ2 GLP</th>
               <th>SG90</th>
               <th>SW-520D</th>
               <th>Risco</th>
@@ -215,6 +259,8 @@
     </div>
   </div>
 
+  <!-- TOOLTIP FLUTUANTE GLOBAL (DESKTOP + MOBILE) -->
+  <div id="floatingTip" role="tooltip"></div>
   <div id="toast"></div>
   <script src="/app.js"></script>
 </body>

@@ -51,6 +51,7 @@ void stopManualAudioTest();
 // Silenciamento granular
 void setMasterSound(bool enabled);
 void setAlarmsAudioEnabled(bool enabled);
+void setTiltSoundEnabled(bool enabled);
 void setCollectionBeepEnabled(bool enabled);
 void setTemporaryMute(uint32_t durationSec);
 void clearTemporaryMute();

@@ -325,8 +325,8 @@ Mq135Reading readMq2Detailed(float tempC, float humPct) {
   r.calibrated = sysCfg.mq2Calibrated;
   r.warmedUp   = (millis() >= sysCfg.warmupDurationMs);
 
-  // Curva log-log tipica GLP/Propano MQ-2 (Rs/R0)
-  float estPpm = 574.25f * pow(constrain(r.rsR0Ratio, 0.08f, 10.0f), -2.222f);
+  // Curva calibrada MQ-2: Rs/R0 ~1.0 em ar limpo -> ~35 PPM base; sobe rapidamente com GLP/fumaca
+  float estPpm = 35.0f * pow(constrain(r.rsR0Ratio, 0.08f, 10.0f), -2.35f);
   r.ppmEstimate = constrain(estPpm, GAS_PPM_MIN_ALLOWED, GAS_PPM_MAX_ALLOWED);
 
   if (r.rawAdc <= 5 || r.rawAdc >= 4090) {
@@ -360,8 +360,13 @@ float getMq2BaselineRatio() {
 
 void updateFastTiltMonitorNonBlocking() {
   unsigned long now = millis();
-  int pinVal = digitalRead(PIN_TILT_SW);
-  bool curLogic = (pinVal == LOW);
+  // Filtro majoritario de 7 leituras contra ruido eletromagnetico do servo/Wi-Fi
+  int lowVotes = 0;
+  for (int i = 0; i < 7; i++) {
+    if (digitalRead(PIN_TILT_SW) == LOW) lowVotes++;
+    delayMicroseconds(250);
+  }
+  bool curLogic = (lowVotes >= 5);
 
   if (curLogic != candidateTiltLogic) {
     candidateTiltLogic = curLogic;
@@ -669,6 +674,7 @@ void executePeriodicSampling10s() {
     s.data_quality = DATA_SUSPECT;
   }
 
+  s.sample_seq = ringMeta.next_sample_seq;
   currentData = s;
   appendSampleToStorage(s);
 }

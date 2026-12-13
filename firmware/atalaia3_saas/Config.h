@@ -62,7 +62,7 @@
 #define DHT_MAX_RETRIES             4
 
 #define TILT_DEFAULT_ACTIVE_LOW     true
-#define TILT_DEFAULT_DEBOUNCE_MS    180UL
+#define TILT_DEFAULT_DEBOUNCE_MS    350UL
 #define TILT_DEFAULT_STABILIZE_MS   4000UL
 
 #define MQ135_VOLTAGE_DIVIDER_RATIO 2.0f
@@ -323,6 +323,7 @@ struct SystemConfig {
 
   bool     masterSoundEnabled;
   bool     alarmsAudioEnabled;
+  bool     tiltSoundEnabled;
   bool     collectionBeepEnabled;
   uint16_t beepPulseMs;
 

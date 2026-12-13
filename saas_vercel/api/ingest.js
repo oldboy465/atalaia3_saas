@@ -22,6 +22,7 @@ export default async function handler(req, res) {
     await sql`ALTER TABLE telemetry_samples ADD COLUMN IF NOT EXISTS servo_angle SMALLINT DEFAULT 90`;
     await sql`ALTER TABLE telemetry_samples ADD COLUMN IF NOT EXISTS servo_auto BOOLEAN DEFAULT FALSE`;
     await sql`ALTER TABLE telemetry_samples ADD COLUMN IF NOT EXISTS collection_beep BOOLEAN DEFAULT TRUE`;
+    await sql`ALTER TABLE telemetry_samples ADD COLUMN IF NOT EXISTS tilt_sound BOOLEAN DEFAULT TRUE`;
 
     await sql`
       INSERT INTO telemetry_samples (
@@ -29,7 +30,7 @@ export default async function handler(req, res) {
         temperature, humidity, heat_index, dew_point, temp_rate_min,
         mq_raw, mq_voltage, mq_rs_kohm, mq_ratio, mq_ppm_est,
         mq2_raw, mq2_voltage, mq2_rs_kohm, mq2_ratio, mq2_ppm_est,
-        servo_angle, servo_auto, collection_beep,
+        servo_angle, servo_auto, collection_beep, tilt_sound,
         tilt_active, tilt_logic, tilt_events, tilt_armed, tilt_pattern, buzzer_muted,
         risk_level, risk_name, classifier, dht_model,
         cpu_temp, free_heap, wifi_rssi, local_ip,
@@ -42,7 +43,7 @@ export default async function handler(req, res) {
         ${Number(b.mq_ratio || 0)}, ${Number(b.mq_ppm_est || 0)},
         ${Number(b.mq2_raw || 0)}, ${Number(b.mq2_voltage || 0)}, ${Number(b.mq2_rs_kohm || 0)},
         ${Number(b.mq2_ratio || 1)}, ${Number(b.mq2_ppm_est || 0)},
-        ${Number(b.servo_angle ?? 90)}, ${Boolean(b.servo_auto)}, ${Boolean(b.collection_beep ?? true)},
+        ${Number(b.servo_angle ?? 90)}, ${Boolean(b.servo_auto)}, ${Boolean(b.collection_beep ?? true)}, ${Boolean(b.tilt_sound ?? true)},
         ${Boolean(b.tilt_active)}, ${Boolean(b.tilt_logic)}, ${Number(b.tilt_events || 0)},
         ${Boolean(b.tilt_armed ?? true)}, ${Number(b.tilt_pattern || 0)}, ${Boolean(b.buzzer_muted)},
         ${Number(b.risk_level || 0)}, ${sanitizeStr(b.risk_name || 'NORMAL', 16)},

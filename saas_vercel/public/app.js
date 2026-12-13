@@ -9,11 +9,116 @@ function toast(msg) {
   window._t = setTimeout(() => (el.style.display = 'none'), 3000);
 }
 
+function setupTooltips() {
+  const tip = document.getElementById('floatingTip');
+  if (!tip) return;
+
+  const show = (el, x, y) => {
+    const txt = el.getAttribute('data-tip');
+    if (!txt) return;
+    tip.textContent = txt;
+    tip.style.display = 'block';
+    const pad = 12;
+    const rect = tip.getBoundingClientRect();
+    let left = x + 14;
+    let top = y + 14;
+    if (left + rect.width > window.innerWidth - pad) left = Math.max(pad, x - rect.width - 12);
+    if (top + rect.height > window.innerHeight - pad) top = Math.max(pad, y - rect.height - 12);
+    tip.style.left = `${left}px`;
+    tip.style.top = `${top}px`;
+  };
+
+  document.addEventListener('mouseover', (e) => {
+    const target = e.target.closest('[data-tip]');
+    if (target) show(target, e.clientX, e.clientY);
+  });
+  document.addEventListener('mousemove', (e) => {
+    if (tip.style.display === 'block') show(e.target.closest('[data-tip]') || tip, e.clientX, e.clientY);
+  });
+  document.addEventListener('mouseout', (e) => {
+    if (e.target.closest('[data-tip]')) tip.style.display = 'none';
+  });
+  document.addEventListener('touchstart', (e) => {
+    const target = e.target.closest('[data-tip]');
+    if (target && e.touches[0]) {
+      show(target, e.touches[0].clientX, e.touches[0].clientY);
+      clearTimeout(window._tipTouch);
+      window._tipTouch = setTimeout(() => (tip.style.display = 'none'), 2600);
+    } else {
+      tip.style.display = 'none';
+    }
+  }, { passive: true });
+}
+
 function setServoPreset(ang) {
   const sl = document.getElementById('servoSlider');
   const lbl = document.getElementById('servoTargetLbl');
   if (sl) sl.value = ang;
   if (lbl) lbl.textContent = `${ang}°`;
+}
+
+function classifyAirQuality(l) {
+  const r135 = Number(l.mq_ratio ?? 1);
+  const ppm135 = Number(l.mq_ppm_est ?? 10);
+  const r2 = Number(l.mq2_ratio ?? 1);
+  const ppm2 = Number(l.mq2_ppm_est ?? 35);
+
+  // Classificação MQ-135 (Ar / VOCs)
+  let q135 = { lvl: 'EXCELENTE', cls: '', desc: 'Ar limpo, baixa carga de VOCs/CO2' };
+  if (r135 < 0.35 || ppm135 >= 800) q135 = { lvl: 'CRÍTICA', cls: 'crit', desc: 'Alta saturação de poluentes/voláteis' };
+  else if (r135 < 0.55 || ppm135 >= 400) q135 = { lvl: 'MODERADA', cls: 'warn', desc: 'Elevação perceptível de VOCs' };
+  else if (r135 < 0.80 || ppm135 >= 150) q135 = { lvl: 'BOA', cls: 'mod', desc: 'Dentro da faixa operacional normal' };
+
+  // Classificação MQ-2 (Gases Combustíveis / Fumaça)
+  let q2 = { lvl: 'LIMPO', cls: '', desc: 'Ausência de GLP, metano ou fumaça' };
+  if (r2 < 0.35 || ppm2 >= 1200) q2 = { lvl: 'PERIGO / GÁS', cls: 'crit', desc: 'Concentração crítica de gás inflamável/fumaça' };
+  else if (r2 < 0.55 || ppm2 >= 500) q2 = { lvl: 'ATENÇÃO', cls: 'warn', desc: 'Traços elevados de hidrocarbonetos/fumaça' };
+  else if (r2 < 0.80 || ppm2 >= 180) q2 = { lvl: 'NORMAL', cls: 'mod', desc: 'Leitura estável próxima à linha de base' };
+
+  // Índice Combinado (pior cenário ponderado)
+  const score = Math.min(100, Math.max(0, Math.round((Math.min(r135, 1.2) / 1.2) * 50 + (Math.min(r2, 1.2) / 1.2) * 50)));
+  let comb = { lvl: `ÍNDICE ${score}/100 • ÓTIMO`, cls: '', title: 'Atmosfera Limpa e Segura', sub: 'MQ-135 e MQ-2 em equilíbrio nominal' };
+  if (q135.cls === 'crit' || q2.cls === 'crit') {
+    comb = { lvl: `ÍNDICE ${score}/100 • CRÍTICO`, cls: 'crit', title: 'Alerta Químico / Fumaça', sub: 'Ventilar ambiente imediatamente' };
+  } else if (q135.cls === 'warn' || q2.cls === 'warn') {
+    comb = { lvl: `ÍNDICE ${score}/100 • ALERTA`, cls: 'warn', title: 'Alteração Atmosférica', sub: 'Desvio detectado em um dos sensores MQ' };
+  } else if (q135.cls === 'mod' || q2.cls === 'mod') {
+    comb = { lvl: `ÍNDICE ${score}/100 • BOM`, cls: 'mod', title: 'Qualidade do Ar Aceitável', sub: 'Pequena variação ambiental sem risco' };
+  }
+
+  const applyCard = (cardId, badgeId, valId, subId, data) => {
+    const c = document.getElementById(cardId);
+    if (!c) return;
+    c.className = `air-card ${data.cls}`;
+    document.getElementById(badgeId).textContent = data.badge;
+    document.getElementById(valId).textContent = data.val;
+    document.getElementById(subId).textContent = data.sub;
+  };
+
+  applyCard('cardAirCombined', 'badgeAirCombined', 'valAirCombined', 'subAirCombined', {
+    cls: comb.cls, badge: comb.lvl, val: comb.title, sub: comb.sub
+  });
+  applyCard('cardAirMq135', 'badgeAirMq135', 'valAirMq135', 'subAirMq135', {
+    cls: q135.cls, badge: q135.lvl, val: `${r135.toFixed(2)} Rs/R0 (${ppm135.toFixed(0)} PPM)`, sub: q135.desc
+  });
+  applyCard('cardAirMq2', 'badgeAirMq2', 'valAirMq2', 'subAirMq2', {
+    cls: q2.cls, badge: q2.lvl, val: `${r2.toFixed(2)} Rs/R0 (${ppm2.toFixed(0)} PPM)`, sub: q2.desc
+  });
+
+  const t = Number(l.temperature ?? 25);
+  const h = Number(l.humidity ?? 50);
+  const dp = Number(l.dew_point ?? 12);
+  const hi = Number(l.heat_index ?? t);
+  const spread = t - dp;
+  let psy = { cls: '', badge: 'CONFORTÁVEL', val: `Sensação ${hi.toFixed(1)} °C`, sub: `Orvalho ${dp.toFixed(1)} °C • Spread ${spread.toFixed(1)} °C` };
+  if (spread <= 1.5 || h >= 90) {
+    psy = { cls: 'warn', badge: 'RISCO CONDENSAÇÃO', val: `Spread ${spread.toFixed(1)} °C`, sub: `Umidade elevada (${h.toFixed(0)}%) próxima ao orvalho` };
+  } else if (hi >= 32) {
+    psy = { cls: 'warn', badge: 'CALOR / DESCONFORTO', val: `Sensação ${hi.toFixed(1)} °C`, sub: `Temp. real ${t.toFixed(1)} °C com umidade ${h.toFixed(0)}%` };
+  } else if (h < 35) {
+    psy = { cls: 'mod', badge: 'AR SECO', val: `Umidade ${h.toFixed(1)}%`, sub: `Orvalho ${dp.toFixed(1)} °C • Spread ${spread.toFixed(1)} °C` };
+  }
+  applyCard('cardPsychro', 'badgePsychro', 'valPsychro', 'subPsychro', psy);
 }
 
 function initChart() {
@@ -121,29 +226,27 @@ function copyWhatsappSummary() {
   if (!lastData || !lastData.latest) return;
   const l = lastData.latest;
   const txt =
-    `*ATALAIA 3 — TELEMETRIA ANALÍTICA v6.2*\n` +
+    `*ATALAIA 3 — BOLETIM AMBIENTAL v6.3*\n` +
     `• Status: ${l.online ? 'ONLINE' : 'OFFLINE'} (há ${l.age_sec}s)\n` +
-    `• Temperatura: ${Number(l.temperature).toFixed(1)} °C (dT/dt: ${Number(l.temp_rate_min).toFixed(2)} °C/m) | Umidade: ${Number(l.humidity).toFixed(1)} %\n` +
-    `• Orvalho: ${Number(l.dew_point).toFixed(1)} °C | Sensação: ${Number(l.heat_index).toFixed(1)} °C\n` +
-    `• MQ-135 (D34): Rs/R0=${Number(l.mq_ratio).toFixed(2)} | Est.: ${Number(l.mq_ppm_est).toFixed(0)} PPM\n` +
-    `• MQ-2 (D35): Rs/R0=${Number(l.mq2_ratio ?? 1).toFixed(2)} | GLP/Fumaça: ${Number(l.mq2_ppm_est ?? 0).toFixed(0)} PPM\n` +
-    `• SW-520D (D23): ${l.tilt_active ? 'ALARME 3.5s!' : (l.tilt_logic ? 'LOW(1)' : 'HIGH(0)')} | SG90 (D13): ${l.servo_angle ?? 90}°\n` +
-    `• Risco: ${l.risk_name} (${l.classifier})`;
-  navigator.clipboard.writeText(txt).then(() => toast('Resumo copiado para WhatsApp!'));
+    `• Temp: ${Number(l.temperature).toFixed(1)} °C | Umid: ${Number(l.humidity).toFixed(1)} % | Orvalho: ${Number(l.dew_point).toFixed(1)} °C\n` +
+    `• MQ-135 (D34): Rs/R0=${Number(l.mq_ratio).toFixed(2)} (${Number(l.mq_ppm_est).toFixed(0)} PPM)\n` +
+    `• MQ-2 (D35): Rs/R0=${Number(l.mq2_ratio ?? 1).toFixed(2)} (${Number(l.mq2_ppm_est ?? 0).toFixed(0)} PPM)\n` +
+    `• SW-520D: ${l.tilt_active ? 'ALERTA' : 'ESTÁVEL'} | SG90: ${l.servo_angle ?? 90}° | Risco: ${l.risk_name}`;
+  navigator.clipboard.writeText(txt).then(() => toast('Boletim copiado para WhatsApp!'));
 }
 
 function renderHwMatrix(l) {
   const items = [
-    { name: 'DHT22 Clima', pin: 'D4', val: `${Number(l.temperature).toFixed(2)}°C / ${Number(l.humidity).toFixed(1)}%`, sub: `Orvalho ${Number(l.dew_point).toFixed(1)}°C | dT/dt ${Number(l.temp_rate_min).toFixed(2)}°C/m`, warn: false },
-    { name: 'MQ-135 Ar/VOC', pin: 'D34 (ADC1)', val: `Rs/R0 ${Number(l.mq_ratio).toFixed(3)} • ${Number(l.mq_ppm_est).toFixed(0)} PPM`, sub: `Bruto ADC: ${l.mq_raw} | Pino: ${Number(l.mq_voltage).toFixed(3)}V | Rs: ${Number(l.mq_rs_kohm).toFixed(1)}kΩ`, warn: Number(l.mq_ratio) < 0.45 },
-    { name: 'MQ-2 Gás/Fumaça', pin: 'D35 (ADC1)', val: `Rs/R0 ${Number(l.mq2_ratio ?? 1).toFixed(3)} • ${Number(l.mq2_ppm_est ?? 0).toFixed(0)} PPM`, sub: `Bruto ADC: ${l.mq2_raw ?? 0} | Pino: ${Number(l.mq2_voltage ?? 0).toFixed(3)}V | Rs: ${Number(l.mq2_rs_kohm ?? 0).toFixed(1)}kΩ`, warn: Number(l.mq2_ratio ?? 1) < 0.45 },
-    { name: 'SW-520D Inclinação', pin: 'D23', val: l.tilt_active ? 'ALARME ATIVO (3.5s)' : (l.tilt_logic ? 'ESTADO LOW (1)' : 'ESTADO HIGH (0)'), sub: `Eventos: ${l.tilt_events} | ${l.tilt_armed ? 'Armado (Cooldown 8s)' : 'Desarmado'}`, warn: Boolean(l.tilt_active) },
-    { name: 'Servo Motor SG90', pin: 'D13 (LEDC3)', val: `Ângulo Atual: ${l.servo_angle ?? 90}°`, sub: l.servo_auto ? 'Atuação Auto-Alerta ON' : 'Controle Manual Preciso', warn: false },
-    { name: 'Buzzer Ativo 5V', pin: 'D14', val: l.buzzer_muted ? 'SILENCIADO' : 'OPERACIONAL', sub: `Bip Coleta (35ms): ${l.collection_beep ? 'ON' : 'OFF'}`, warn: Boolean(l.buzzer_muted) },
-    { name: 'LEDs PWM Status', pin: 'D25/D26/D27', val: 'Verde • Azul • Vermelho', sub: `Classificador: ${l.classifier}`, warn: Number(l.risk_level) >= 2 }
+    { name: 'DHT22 Clima', pin: 'D4', val: `${Number(l.temperature).toFixed(2)}°C / ${Number(l.humidity).toFixed(1)}%`, sub: `Orvalho ${Number(l.dew_point).toFixed(1)}°C | dT/dt ${Number(l.temp_rate_min).toFixed(2)}°C/m`, tip: 'Sensor digital 1-Wire de temperatura e umidade relativa', warn: false },
+    { name: 'MQ-135 Ar/VOC', pin: 'D34 (ADC1)', val: `Rs/R0 ${Number(l.mq_ratio).toFixed(3)} • ${Number(l.mq_ppm_est).toFixed(0)} PPM`, sub: `ADC: ${l.mq_raw} | Pino: ${Number(l.mq_voltage).toFixed(3)}V | Rs: ${Number(l.mq_rs_kohm).toFixed(1)}kΩ`, tip: 'Sensor analógico de qualidade do ar no ADC1_CH6 com divisor resistivo', warn: Number(l.mq_ratio) < 0.45 },
+    { name: 'MQ-2 Gás/Fumaça', pin: 'D35 (ADC1)', val: `Rs/R0 ${Number(l.mq2_ratio ?? 1).toFixed(3)} • ${Number(l.mq2_ppm_est ?? 0).toFixed(0)} PPM`, sub: `ADC: ${l.mq2_raw ?? 0} | Pino: ${Number(l.mq2_voltage ?? 0).toFixed(3)}V | Rs: ${Number(l.mq2_rs_kohm ?? 0).toFixed(1)}kΩ`, tip: 'Sensor analógico de gases inflamáveis e fumaça no ADC1_CH7', warn: Number(l.mq2_ratio ?? 1) < 0.45 },
+    { name: 'SW-520D Inclinação', pin: 'D23', val: l.tilt_active ? 'ALERTA (3.5s)' : (l.tilt_logic ? 'LOW (1)' : 'HIGH (0)'), sub: `Eventos: ${l.tilt_events} | Som SW: ${l.tilt_sound ? 'ON' : 'OFF'}`, tip: 'Chave de inclinação com filtro majoritário de 7 amostras e silenciamento sonoro independente', warn: Boolean(l.tilt_active) },
+    { name: 'Servo Motor SG90', pin: 'D13 (LEDC3)', val: `Ângulo: ${l.servo_angle ?? 90}°`, sub: 'PWM 50Hz (550-2400µs)', tip: 'Atuador angular PWM de 0° a 180° controlado remotamente', warn: false },
+    { name: 'Buzzer Ativo 5V', pin: 'D14', val: l.buzzer_muted ? 'MUDO' : 'ATIVO', sub: `Bip Coleta: ${l.collection_beep ? 'ON' : 'OFF'} | Som SW: ${l.tilt_sound ? 'ON' : 'OFF'}`, tip: 'Emissor sonoro com canais lógicos separados para coleta suave e alarmes', warn: Boolean(l.buzzer_muted) },
+    { name: 'LEDs PWM Status', pin: 'D25/D26/D27', val: 'Verde • Azul • Vermelho', sub: `Classificador: ${l.classifier}`, tip: 'Sinalização visual contínua de operação (Verde), rede (Azul) e risco (Vermelho)', warn: Number(l.risk_level) >= 2 }
   ];
   document.getElementById('hwMatrix').innerHTML = items.map((c) => `
-    <div class="hw-card ${c.warn ? 'warn' : ''}">
+    <div class="hw-card ${c.warn ? 'warn' : ''}" data-tip="${c.tip}">
       <div class="hw-top"><span>${c.name}</span><span>${c.pin}</span></div>
       <div class="hw-val"><strong>${c.val}</strong></div>
       <div class="hw-sub">${c.sub}</div>
@@ -154,20 +257,21 @@ function renderHwMatrix(l) {
 function renderAdvancedAnalytics(a) {
   if (!a) return;
   const rows = [
-    ['Temperatura (°C)', a.temp, 2],
-    ['Umidade Relativa (%)', a.hum, 1],
-    ['Ponto de Orvalho (°C)', a.dew, 2],
-    ['MQ-135 Razão Rs/R0', a.mq_ratio, 3],
-    ['MQ-135 Est. (PPM)', a.mq_ppm, 1],
-    ['MQ-2 Razão Rs/R0', a.mq2_ratio, 3],
-    ['MQ-2 GLP/Fumaça (PPM)', a.mq2_ppm, 1]
+    ['Temperatura (°C)', a.temp, 2, 'Temperatura ambiente registrada pelo DHT22 (D4)'],
+    ['Umidade Relativa (%)', a.hum, 1, 'Umidade relativa do ar (%) medida pelo DHT22 (D4)'],
+    ['Ponto de Orvalho (°C)', a.dew, 2, 'Temperatura na qual o vapor d’água condensa (equação de Magnus-Tetens)'],
+    ['Sensação Térmica (°C)', a.heat, 2, 'Índice de calor aparente combinando temperatura e umidade relativa'],
+    ['MQ-135 Razão Rs/R0', a.mq_ratio, 3, 'Razão entre resistência atual Rs e resistência base R0 em ar limpo (D34)'],
+    ['MQ-135 Est. (PPM)', a.mq_ppm, 1, 'Concentração equivalente estimada de compostos voláteis (D34)'],
+    ['MQ-2 Razão Rs/R0', a.mq2_ratio, 3, 'Razão Rs/R0 do sensor de gases combustíveis e fumaça (D35)'],
+    ['MQ-2 GLP/Fumaça (PPM)', a.mq2_ppm, 1, 'Concentração equivalente estimada de GLP/propano/fumaça (D35)']
   ];
 
-  document.getElementById('advStatsBody').innerHTML = rows.map(([label, st, dec]) => {
-    if (!st) return `<tr><td>${label}</td><td colspan="9">Aguardando amostras suficientes (n &ge; 2)</td></tr>`;
+  document.getElementById('advStatsBody').innerHTML = rows.map(([label, st, dec, tip]) => {
+    if (!st) return `<tr><td data-tip="${tip}">${label}</td><td colspan="9">Aguardando amostras (n &ge; 2)</td></tr>`;
     return `
       <tr>
-        <td>${label}</td>
+        <td data-tip="${tip}">${label}</td>
         <td><strong>${st.last.toFixed(dec)}</strong></td>
         <td>${st.mean.toFixed(dec)} ± ${st.std.toFixed(dec)}</td>
         <td>${st.median.toFixed(dec)} (${st.iqr.toFixed(dec)})</td>
@@ -184,9 +288,11 @@ function renderAdvancedAnalytics(a) {
   if (a.correlations) {
     const c = a.correlations;
     document.getElementById('corrBadges').innerHTML = `
-      <span class="badge-mini">Pearson r(T×U): ${c.tu_pearson.toFixed(2)}</span>
-      <span class="badge-mini">Spearman ρ(T×U): ${c.tu_spearman.toFixed(2)}</span>
-      <span class="badge-mini">r(MQ135×MQ2): ${c.mq_pearson.toFixed(2)}</span>
+      <span class="badge-mini" data-tip="Correlação linear de Pearson entre Temperatura e Umidade">r(T×U): ${c.tu_pearson.toFixed(2)}</span>
+      <span class="badge-mini" data-tip="Correlação monotônica por postos de Spearman entre Temperatura e Umidade">ρ(T×U): ${c.tu_spearman.toFixed(2)}</span>
+      <span class="badge-mini" data-tip="Correlação linear entre MQ-135 e MQ-2">r(MQ135×MQ2): ${c.mq_pearson.toFixed(2)}</span>
+      <span class="badge-mini" data-tip="Correlação entre Temperatura e MQ-135 Rs/R0">r(T×MQ135): ${(c.t_mq135 ?? 0).toFixed(2)}</span>
+      <span class="badge-mini" data-tip="Correlação entre Umidade e MQ-2 Rs/R0">r(U×MQ2): ${(c.h_mq2 ?? 0).toFixed(2)}</span>
     `;
   }
 }
@@ -237,42 +343,43 @@ async function poll() {
 
       document.getElementById('riskPill').textContent = `RISCO: ${l.risk_name}`;
       document.getElementById('metaInfo').textContent =
-        `${l.station_id} • Sessão #${l.session_id} • Amostra #${l.sample_seq} • Local: ${l.location_place || 'N/D'}`;
+        `${l.station_id} • Sessão #${l.session_id} • Amostra #${l.sample_seq} • ${l.location_place || 'São Luís'}`;
 
       const rate = Number(l.temp_rate_min);
       document.getElementById('bTempTrend').textContent = rate > 0.05 ? 'SUBINDO' : (rate < -0.05 ? 'CAINDO' : 'ESTÁVEL');
       document.getElementById('kTemp').textContent = `${Number(l.temperature).toFixed(1)} °C`;
-      document.getElementById('kTempSub').textContent = `dT/dt: ${rate.toFixed(2)} °C/m | Orvalho: ${Number(l.dew_point).toFixed(1)} °C`;
+      document.getElementById('kTempSub').textContent = `dT/dt: ${rate.toFixed(2)} °C/m`;
 
       const spread = Number(l.temperature) - Number(l.dew_point);
-      document.getElementById('bComfort').textContent = spread <= 1.5 ? 'CONDENSAÇÃO' : 'NOMINAL';
+      document.getElementById('bComfort').textContent = spread <= 1.5 ? 'ORVALHO' : 'NOMINAL';
       document.getElementById('kHum').textContent = `${Number(l.humidity).toFixed(1)} %`;
-      document.getElementById('kDew').textContent = `Sensação: ${Number(l.heat_index).toFixed(1)} °C | Spread: ${spread.toFixed(1)} °C`;
+      document.getElementById('kDew').textContent = `Spread: ${spread.toFixed(1)} °C`;
 
       document.getElementById('bMq135').textContent = `ADC ${l.mq_raw}`;
       document.getElementById('kMq').textContent = `${Number(l.mq_ratio).toFixed(2)} Rs/R0`;
-      document.getElementById('kMqSub').textContent = `Est.: ${Number(l.mq_ppm_est).toFixed(0)} PPM | ${Number(l.mq_voltage).toFixed(2)}V`;
+      document.getElementById('kMqSub').textContent = `Est.: ${Number(l.mq_ppm_est).toFixed(0)} PPM`;
 
       document.getElementById('bMq2').textContent = `ADC ${l.mq2_raw ?? 0}`;
       document.getElementById('kMq2').textContent = `${Number(l.mq2_ratio ?? 1).toFixed(2)} Rs/R0`;
-      document.getElementById('kMq2Sub').textContent = `GLP: ${Number(l.mq2_ppm_est ?? 0).toFixed(0)} PPM | ${Number(l.mq2_voltage ?? 0).toFixed(2)}V`;
+      document.getElementById('kMq2Sub').textContent = `GLP: ${Number(l.mq2_ppm_est ?? 0).toFixed(0)} PPM`;
 
       document.getElementById('bTiltState').textContent = l.tilt_logic ? 'LOW(1)' : 'HIGH(0)';
-      document.getElementById('kTilt').textContent = l.tilt_active ? 'ALARME 3.5s!' : 'ESTÁVEL';
-      document.getElementById('kCls').textContent = `${l.classifier} (${l.tilt_events} evts)`;
+      document.getElementById('kTilt').textContent = l.tilt_active ? 'ALERTA!' : 'ESTÁVEL';
+      document.getElementById('kCls').textContent = `${l.tilt_events} evts • Som ${l.tilt_sound ? 'ON' : 'OFF'}`;
 
       document.getElementById('bServoMode').textContent = l.servo_auto ? 'AUTO' : 'MANUAL';
       document.getElementById('kServo').textContent = `${l.servo_angle ?? 90}°`;
-      document.getElementById('kServoSub').textContent = `PWM 50Hz • ${l.servo_auto ? 'Auto-Alerta' : 'Eixo Fixo'}`;
+      document.getElementById('kServoSub').textContent = 'PWM 50Hz • D13';
 
       document.getElementById('bAudioMode').textContent = l.buzzer_muted ? 'MUDO' : 'ATIVO';
-      document.getElementById('kAudio').textContent = l.collection_beep ? 'BIP 35ms' : 'SILENCIOSO';
-      document.getElementById('kAudioSub').textContent = `Coleta: ${l.collection_beep ? 'ON' : 'OFF'} | Mudo: ${l.buzzer_muted ? 'SIM' : 'NÃO'}`;
+      document.getElementById('kAudio').textContent = l.tilt_sound ? 'SW SOM ON' : 'SW SOM OFF';
+      document.getElementById('kAudioSub').textContent = `Coleta: ${l.collection_beep ? '35ms' : 'OFF'}`;
 
       document.getElementById('bRssi').textContent = `${l.wifi_rssi} dBm`;
       document.getElementById('kHeap').textContent = `${Math.round(l.free_heap / 1024)} KB`;
-      document.getElementById('kStore').textContent = `CPU: ${Number(l.cpu_temp).toFixed(1)} °C | ${l.storage_used}/${l.storage_cap}`;
+      document.getElementById('kStore').textContent = `CPU: ${Number(l.cpu_temp).toFixed(1)}°C | ${l.storage_used}/${l.storage_cap}`;
 
+      classifyAirQuality(l);
       renderHwMatrix(l);
     }
 
@@ -292,6 +399,7 @@ async function poll() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  setupTooltips();
   initChart();
   document.getElementById('btnLogin').addEventListener('click', login);
   document.getElementById('btnLogout').addEventListener('click', logout);

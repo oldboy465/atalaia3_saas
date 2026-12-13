@@ -323,6 +323,16 @@ void setAlarmsAudioEnabled(bool enabled) {
                  "AUDIO");
 }
 
+void setTiltSoundEnabled(bool enabled) {
+  sysCfg.tiltSoundEnabled = enabled;
+  if (!enabled && (activeSoundMode == SR_TILT_AMBULANCE || activeSoundMode == SR_TILT_COUNTDOWN)) {
+    setBuzzerRaw(false);
+  }
+  logSystemEvent(EVT_AUDIO, 0,
+                 enabled ? "Som exclusivo do SW-520D ATIVADO." : "Som exclusivo do SW-520D DESATIVADO (demais sons ativos).",
+                 "AUDIO");
+}
+
 void setCollectionBeepEnabled(bool enabled) {
   sysCfg.collectionBeepEnabled = enabled;
   if (enabled) {
@@ -544,6 +554,11 @@ void updateActuatorsNonBlocking() {
                       activeSoundMode == SR_GAS_ALARM || activeSoundMode == SR_THERMAL_ALARM ||
                       activeSoundMode == SR_SENSOR_FAIL_ALARM);
 
+  bool isTiltSound = (activeSoundMode == SR_TILT_AMBULANCE || activeSoundMode == SR_TILT_COUNTDOWN);
+  if (isTiltSound && !sysCfg.tiltSoundEnabled) {
+    setBuzzerRaw(false);
+    return;
+  }
   if (isRealAlarm && !sysCfg.alarmsAudioEnabled) {
     setBuzzerRaw(false);
     return;

@@ -413,6 +413,7 @@ static void handleApiTelemetry() {
   doc["tilt_pattern"]   = sysCfg.tiltAlarmPattern;
   doc["tilt_armed"]     = sysCfg.tiltAlarmArmed;
   doc["collection_beep"]= sysCfg.collectionBeepEnabled;
+  doc["tilt_sound"]     = sysCfg.tiltSoundEnabled;
   doc["buzzer_muted"]   = isBuzzerSilenced();
 
   doc["risk_level"]     = currentData.risk_level;

@@ -164,6 +164,7 @@ void resetSystemConfigToDefaults() {
 
   sysCfg.masterSoundEnabled   = true;
   sysCfg.alarmsAudioEnabled   = true;
+  sysCfg.tiltSoundEnabled     = true;
   sysCfg.collectionBeepEnabled= true;
   sysCfg.beepPulseMs          = 35;
 
@@ -240,6 +241,7 @@ void loadSystemConfig() {
 
     sysCfg.masterSoundEnabled   = doc["snd_master"] | true;
     sysCfg.alarmsAudioEnabled   = doc["snd_alarms"] | true;
+    sysCfg.tiltSoundEnabled     = doc["snd_tilt"] | true;
     sysCfg.collectionBeepEnabled= doc["snd_col"] | true;
     sysCfg.beepPulseMs          = doc["snd_pulse"] | 35;
 
@@ -319,6 +321,7 @@ bool saveSystemConfig() {
 
   doc["snd_master"]   = sysCfg.masterSoundEnabled;
   doc["snd_alarms"]   = sysCfg.alarmsAudioEnabled;
+  doc["snd_tilt"]     = sysCfg.tiltSoundEnabled;
   doc["snd_col"]      = sysCfg.collectionBeepEnabled;
   doc["snd_pulse"]    = sysCfg.beepPulseMs;
 

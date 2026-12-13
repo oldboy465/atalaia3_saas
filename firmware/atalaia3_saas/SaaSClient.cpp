@@ -75,6 +75,10 @@ static void executeCloudCommands(JsonArray cmds) {
       setCollectionBeepEnabled(en);
       saveSystemConfig();
       if (en) triggerCollectionBeepNonBlocking();
+    } else if (strcmp(action, "tilt_sound") == 0) {
+      bool en = cmd["enabled"].is<bool>() ? cmd["enabled"].as<bool>() : !sysCfg.tiltSoundEnabled;
+      setTiltSoundEnabled(en);
+      saveSystemConfig();
     } else if (strcmp(action, "clear_storage") == 0) {
       clearRingBufferStorage(true);
     } else if (strcmp(action, "config") == 0) {
@@ -158,6 +162,7 @@ bool pushTelemetryToSaaSNow(bool urgentAlert) {
   doc["servo_angle"]    = getServoAngle();
   doc["servo_auto"]     = sysCfg.servoAutoAlertSweep;
   doc["collection_beep"]= sysCfg.collectionBeepEnabled;
+  doc["tilt_sound"]     = sysCfg.tiltSoundEnabled;
 
   doc["tilt_active"]    = tm.active;
   doc["tilt_logic"]     = tm.rawLogicState;

@@ -178,6 +178,7 @@ export default async function handler(req, res) {
     const tArr = series.map((x) => Number(x.t));
     const hArr = series.map((x) => Number(x.h));
     const dArr = series.map((x) => Number(x.dp));
+    const hiArr = series.map((x) => Number(x.hi));
     const m1Arr = series.map((x) => Number(x.mq_r));
     const p1Arr = series.map((x) => Number(x.mq_e));
     const m2Arr = series.map((x) => Number(x.mq2_r));
@@ -187,6 +188,7 @@ export default async function handler(req, res) {
       temp: calcAdvancedStats(tArr, tsArr),
       hum: calcAdvancedStats(hArr, tsArr),
       dew: calcAdvancedStats(dArr, tsArr),
+      heat: calcAdvancedStats(hiArr, tsArr),
       mq_ratio: calcAdvancedStats(m1Arr, tsArr),
       mq_ppm: calcAdvancedStats(p1Arr, tsArr),
       mq2_ratio: calcAdvancedStats(m2Arr, tsArr),
@@ -194,7 +196,9 @@ export default async function handler(req, res) {
       correlations: {
         tu_pearson: calcPearson(tArr, hArr),
         tu_spearman: calcSpearman(tArr, hArr),
-        mq_pearson: calcPearson(m1Arr, m2Arr)
+        mq_pearson: calcPearson(m1Arr, m2Arr),
+        t_mq135: calcPearson(tArr, m1Arr),
+        h_mq2: calcPearson(hArr, m2Arr)
       }
     };
 

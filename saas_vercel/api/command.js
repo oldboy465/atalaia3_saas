@@ -5,7 +5,7 @@ const ALLOWED_ACTIONS = new Set([
   'arm_tilt', 'disarm_tilt', 'mute', 'unmute',
   'tilt_pattern', 'test_audio', 'led',
   'calibrate_mq', 'clear_storage', 'config', 'reboot',
-  'servo', 'beep_collect'
+  'servo', 'beep_collect', 'tilt_sound'
 ]);
 
 export default async function handler(req, res) {
