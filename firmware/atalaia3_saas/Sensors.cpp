@@ -380,7 +380,6 @@ LdrReading readLdrDetailed() {
   float vSafe = constrain(r.voltagePin, 0.01f, MQ135_ADC_VREF - 0.01f);
   r.resistanceKohm = LDR_SERIES_RESISTOR_KOHM * ((MQ135_ADC_VREF - vSafe) / vSafe);
 
-  // Ignora valores antigos salvos com default 2850/3980 para evitar travamento em 0%
   int32_t darkRef  = (sysCfg.ldrDarkRaw > 0 && sysCfg.ldrDarkRaw < 4000 && sysCfg.ldrDarkRaw != 2850) ? sysCfg.ldrDarkRaw : 180;
   int32_t lightRef = (sysCfg.ldrLightRaw > darkRef + 80 && sysCfg.ldrLightRaw != 3980) ? sysCfg.ldrLightRaw : 3200;
 
@@ -587,7 +586,6 @@ static int32_t readAdcFastAvg4(uint8_t pin) {
 void updateFastOfflineTelemetryNonBlocking() {
   static unsigned long lastFastMs = 0;
   unsigned long now = millis();
-  // Stream offline de 250 ms (4 Hz) — envia sempre sem bloqueio de buffer UART
   if ((now - lastFastMs) < 250UL) return;
   lastFastMs = now;
 
@@ -639,8 +637,7 @@ void updateFastOfflineTelemetryNonBlocking() {
   currentData.servo_angle   = getServoAngle();
   currentData.free_heap     = ESP.getFreeHeap();
 
-  Serial.printf("USB_JSON_FAST:{"uptime_ms":%lu,"temperature":%.2f,"humidity":%.2f,"dew_point":%.2f,"mq_raw":%ld,"mq_voltage":%.3f,"mq_ratio":%.3f,"mq_ppm_est":%.1f,"mq2_raw":%ld,"mq2_voltage":%.3f,"mq2_ratio":%.3f,"mq2_ppm_est":%.1f,"ldr_raw":%ld,"ldr_voltage":%.3f,"ldr_kohm":%.2f,"ldr_pct":%.1f,"ldr_lux_est":%.1f,"tilt_logic":%d,"tilt_active":%d,"tilt_events":%lu,"servo_angle":%u,"free_heap":%lu,"risk_name":"%s"}
-",
+  Serial.printf("USB_JSON_FAST:{\"uptime_ms\":%lu,\"temperature\":%.2f,\"humidity\":%.2f,\"dew_point\":%.2f,\"mq_raw\":%ld,\"mq_voltage\":%.3f,\"mq_ratio\":%.3f,\"mq_ppm_est\":%.1f,\"mq2_raw\":%ld,\"mq2_voltage\":%.3f,\"mq2_ratio\":%.3f,\"mq2_ppm_est\":%.1f,\"ldr_raw\":%ld,\"ldr_voltage\":%.3f,\"ldr_kohm\":%.2f,\"ldr_pct\":%.1f,\"ldr_lux_est\":%.1f,\"tilt_logic\":%d,\"tilt_active\":%d,\"tilt_events\":%lu,\"servo_angle\":%u,\"free_heap\":%lu,\"risk_name\":\"%s\"}\n",
                 (unsigned long)now,
                 t,
                 h,
