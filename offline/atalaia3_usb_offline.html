@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-  <title>ATALAIA 3 — ESTAÇÃO OFFLINE HIGH-SPEED 4Hz (8 GRÁFICOS)</title>
+  <title>ATALAIA 3 — OFFLINE REAL-TIME 4 Hz (250 ms) • 8 GRÁFICOS</title>
   <style>
     :root {
       --bg: #030712;
@@ -27,7 +27,6 @@
       overflow-x: hidden;
     }
     .shell { max-width: 1620px; margin: 0 auto; padding: 12px; }
-
     .topbar {
       background: linear-gradient(135deg, #0b1324 0%, #13274a 100%);
       border: 1px solid var(--border);
@@ -46,7 +45,6 @@
     h1 { font-size: 1.08rem; letter-spacing: 0.4px; }
     .tag { background: rgba(0, 240, 255, 0.14); border: 1px solid var(--acc); color: var(--acc); font-size: 0.68rem; padding: 2px 7px; border-radius: 999px; margin-left: 6px; }
     small { color: var(--muted); font-size: 0.75rem; display: block; }
-
     .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .btn {
       background: var(--panel2);
@@ -71,7 +69,6 @@
       padding: 7px 9px;
       font-size: 0.78rem;
     }
-
     .status-strip {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -85,9 +82,9 @@
       gap: 10px;
       font-size: 0.76rem;
     }
-    .lux-meter-wrap { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 260px; max-width: 520px; }
-    .lux-bar-bg { flex: 1; height: 12px; background: #040914; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
-    .lux-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #fde047, #ffffff); transition: width 0.12s linear; }
+    .lux-meter-wrap { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 260px; max-width: 540px; }
+    .lux-bar-bg { flex: 1; height: 13px; background: #040914; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+    .lux-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #fde047, #ffffff); transition: width 0.08s linear; }
 
     .kpi-grid {
       display: grid;
@@ -101,7 +98,7 @@
       border-radius: 10px;
       padding: 11px 12px;
     }
-    .kpi.highlight-lux { border-color: rgba(253, 224, 71, 0.55); box-shadow: inset 0 0 18px rgba(253, 224, 71, 0.06); }
+    .kpi.highlight-lux { border-color: rgba(253, 224, 71, 0.55); }
     .kpi .lbl { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; font-weight: 700; display: block; }
     .kpi strong { font-size: 1.28rem; display: block; margin: 3px 0 2px; font-variant-numeric: tabular-nums; }
 
@@ -124,7 +121,7 @@
     .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
     .card h2 { font-size: 0.9rem; color: var(--acc); }
     .pill { font-size: 0.7rem; color: var(--muted); background: var(--bg); border: 1px solid var(--border); padding: 2px 8px; border-radius: 999px; }
-    .canvas-box { position: relative; width: 100%; height: 235px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; }
+    .canvas-box { position: relative; width: 100%; height: 230px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; }
     canvas { width: 100%; height: 100%; display: block; }
 
     .terminal {
@@ -132,7 +129,7 @@
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 10px;
-      height: 170px;
+      height: 165px;
       overflow-y: auto;
       font-family: Consolas, monospace;
       font-size: 0.74rem;
@@ -148,50 +145,47 @@
       <div class="brand">
         <div class="dot" id="usbDot"></div>
         <div>
-          <h1>ATALAIA 3 <span class="tag">HIGH-SPEED OFFLINE 2 Hz (500 ms Anti-WDT) • 8 GRÁFICOS</span></h1>
-          <small id="usbMeta">Stream USB 250ms (LDR D35 / MQ135 D34 / MQ2 D32) + DHT22 (D4 @ 2.2s)</small>
+          <h1>ATALAIA 3 <span class="tag">OFFLINE REAL-TIME 4 Hz (250 ms) • 8 GRÁFICOS</span></h1>
+          <small id="usbMeta">SaaS Vercel = 10s | Offline USB &amp; HTTP Local = 250ms (4 quadros/segundo)</small>
         </div>
       </div>
       <div class="controls">
-        <button class="btn pri" id="btnConnectUsb">Conectar USB (2 Hz)</button>
+        <button class="btn pri" id="btnConnectUsb">Conectar USB (4 Hz)</button>
         <button class="btn err" id="btnDisconnectUsb" style="display:none">Desconectar USB</button>
         <input type="text" id="espLocalIp" value="192.168.4.1" style="width:112px" />
-        <button class="btn ok" id="btnPollLocal">HTTP Rápido: OFF</button>
-        <button class="btn" id="btnToggleSim">Simulador 2Hz: OFF</button>
+        <button class="btn ok" id="btnPollLocal">HTTP 4Hz: OFF</button>
+        <button class="btn" id="btnToggleSim">Simulador 4Hz: OFF</button>
         <select id="selWin">
           <option value="80">80 pts (~20s)</option>
           <option value="160" selected>160 pts (~40s)</option>
           <option value="320">320 pts (~80s)</option>
-          <option value="600">600 pts (~2.5m)</option>
         </select>
         <button class="btn" id="btnExportCsv">CSV</button>
       </div>
     </header>
 
-    <!-- BARRA DE LUMINOSIDADE INSTANTÂNEA & TAXA RX -->
     <div class="status-strip">
       <div class="lux-meter-wrap">
         <strong style="color:var(--lux);white-space:nowrap">☀ LDR D35 AO VIVO:</strong>
         <div class="lux-bar-bg"><div class="lux-bar-fill" id="luxLiveBar"></div></div>
-        <strong id="luxLiveTxt" style="min-width:110px;text-align:right;color:var(--lux)">0.0% (~0 lx)</strong>
+        <strong id="luxLiveTxt" style="min-width:125px;text-align:right;color:var(--lux)">0.0% (ADC 0)</strong>
       </div>
       <div>
-        <span>Taxa RX: <strong id="hzRate">0.0 Hz</strong></span>
+        <span>Taxa Real: <strong id="hzRate" style="color:var(--ok)">0.0 Hz</strong></span>
         <span> • Frames: <strong id="rxFrames">0</strong></span>
         <span> • Válidos: <strong id="rxValid">0</strong></span>
         <span> • Bytes: <strong id="rxBytes">0</strong></span>
       </div>
     </div>
 
-    <!-- 8 KPIS EM TEMPO REAL -->
     <div class="kpi-grid">
       <div class="kpi highlight-lux">
         <span class="lbl">Luminosidade LDR (D35)</span>
         <strong id="kLdr" style="color:var(--lux)">--.- %</strong>
-        <small id="kLdrSub">~--- lux | -.-- V | --.- kΩ</small>
+        <small id="kLdrSub">~--- lux | -.-- V | ADC: --</small>
       </div>
       <div class="kpi">
-        <span class="lbl">Variação Luz (dLux/dt)</span>
+        <span class="lbl">Variação Luz (dLuz/dt)</span>
         <strong id="kLdrDeriv">0.0 %/s</strong>
         <small id="kLdrMinMax">Mín: --% | Máx: --%</small>
       </div>
@@ -208,7 +202,7 @@
       <div class="kpi">
         <span class="lbl">Temperatura (DHT22 D4)</span>
         <strong id="kTemp">--.- °C</strong>
-        <small id="kTempSub">Orvalho: --.- °C (2.2s seguro)</small>
+        <small id="kTempSub">Orvalho: --.- °C</small>
       </div>
       <div class="kpi">
         <span class="lbl">Umidade Relativa (D4)</span>
@@ -227,20 +221,19 @@
       </div>
     </div>
 
-    <!-- GRADE DE 8 GRÁFICOS INTERATIVOS EM TEMPO REAL -->
     <div class="charts-grid">
       <div class="card">
         <div class="card-head">
           <h2>1. Osciloscópio de Luminosidade LDR (D35 • 4 Hz)</h2>
-          <span class="pill">% Luz &amp; Lux Relativo</span>
+          <span class="pill">% Luz Calibrada</span>
         </div>
         <div class="canvas-box"><canvas id="cLdrLive"></canvas></div>
       </div>
 
       <div class="card">
         <div class="card-head">
-          <h2>2. Física Elétrica do Divisor LDR (Tensão V &amp; R_LDR kΩ)</h2>
-          <span class="pill">3V3 → LDR → D35 → 10kΩ → GND</span>
+          <h2>2. Tensão &amp; ADC Bruto do LDR (D35)</h2>
+          <span class="pill">Diagnóstico Elétrico Direto</span>
         </div>
         <div class="canvas-box"><canvas id="cLdrElec"></canvas></div>
       </div>
@@ -256,7 +249,7 @@
       <div class="card">
         <div class="card-head">
           <h2>4. Concentração Experimental Estimada (PPM)</h2>
-          <span class="pill">CO₂ Eq. (MQ-135) vs GLP (MQ-2)</span>
+          <span class="pill">CO₂ Eq. vs GLP/Fumaça</span>
         </div>
         <div class="canvas-box"><canvas id="cGasesPpm"></canvas></div>
       </div>
@@ -264,7 +257,7 @@
       <div class="card">
         <div class="card-head">
           <h2>5. Derivada Instantânea (Transientes de Luz &amp; Gás)</h2>
-          <span class="pill">ΔLuz/dt &amp; ΔRs/R0</span>
+          <span class="pill">dLuz/dt &amp; dMQ2/dt</span>
         </div>
         <div class="canvas-box"><canvas id="cDerivatives"></canvas></div>
       </div>
@@ -287,14 +280,13 @@
 
       <div class="card">
         <div class="card-head">
-          <h2>8. Radar de Equilíbrio da Bancada &amp; Memória Heap</h2>
+          <h2>8. Radar de Equilíbrio da Bancada &amp; Heap</h2>
           <span class="pill">Síntese Multidimensional</span>
         </div>
         <div class="canvas-box"><canvas id="cRadar"></canvas></div>
       </div>
     </div>
 
-    <!-- TERMINAL SERIAL COMPACTO -->
     <div class="card">
       <div class="card-head">
         <h2>Monitor Serial High-Speed (USB_JSON_FAST @ 250 ms)</h2>
@@ -306,7 +298,7 @@
           <button class="btn" onclick="document.getElementById('serialLog').textContent=''">Limpar</button>
         </div>
       </div>
-      <div class="terminal" id="serialLog">Aguardando stream USB_JSON_FAST (250ms) ou HTTP Rápido (/api/fast)...
+      <div class="terminal" id="serialLog">Aguardando stream USB_JSON_FAST (250ms) ou HTTP 4Hz (/api/fast)...
 </div>
     </div>
   </div>
@@ -348,12 +340,10 @@
       const es = 0.61078 * Math.exp((17.27 * t) / (t + 237.3));
       const vpd = Math.max(0, es * (1 - h / 100));
 
-      const ldrRaw = Number(raw.ldr_raw ?? 2200);
+      const ldrRaw = Number(raw.ldr_raw ?? 0);
       const ldrV = Number(raw.ldr_voltage ?? ((ldrRaw / 4095) * 3.3));
-      const vSafe = Math.max(0.01, Math.min(3.29, ldrV));
-      const ldrKohm = Number(raw.ldr_kohm ?? (10.0 * ((3.3 - vSafe) / vSafe)));
       const ldrPct = Number(raw.ldr_pct ?? ((ldrV / 3.3) * 100));
-      const ldrLux = Number(raw.ldr_lux_est ?? (120 * Math.pow(Math.min(100, 10 / Math.max(0.05, ldrKohm)), 1.35)));
+      const ldrLux = Number(raw.ldr_lux_est ?? 0);
 
       const prev = state.samples.length ? state.samples[state.samples.length - 1] : null;
       const dtSec = prev ? Math.max(0.1, (nowMs - prev.tsMs) / 1000) : 0.25;
@@ -371,7 +361,7 @@
         mq2Raw: Number(raw.mq2_raw ?? 700),
         mq2R,
         mq2Ppm: Number(raw.mq2_ppm_est ?? 30),
-        ldrRaw, ldrV, ldrKohm, ldrPct, ldrLux,
+        ldrRaw, ldrV, ldrPct, ldrLux,
         dLdrPctSec, dMq2Sec,
         tiltActive: raw.tilt_active ? 1 : 0,
         tiltEvents: Number(raw.tilt_events ?? 0),
@@ -390,8 +380,7 @@
       state.rxFrames++;
 
       let payload = null;
-      const isFast = clean.startsWith('USB_JSON_FAST:');
-      if (isFast) {
+      if (clean.startsWith('USB_JSON_FAST:')) {
         payload = clean.slice(14).trim();
         if (document.getElementById('chkLogFast').checked) appendLog(clean);
       } else if (clean.startsWith('USB_JSON:')) {
@@ -421,7 +410,7 @@
         document.getElementById('usbDot').classList.add('on');
         document.getElementById('btnConnectUsb').style.display = 'none';
         document.getElementById('btnDisconnectUsb').style.display = 'inline-block';
-        appendLog('[USB] Conectado a 115200 bps — recebendo stream 4 Hz (250 ms)...');
+        appendLog('[USB] Conectado a 115200 bps — stream 4 Hz (250 ms) ativo.');
 
         const decoder = new TextDecoderStream();
         port.readable.pipeTo(decoder.writable);
@@ -481,12 +470,12 @@
       if (state.localHttpTimer) {
         clearInterval(state.localHttpTimer);
         state.localHttpTimer = null;
-        btn.textContent = 'HTTP Rápido: OFF';
+        btn.textContent = 'HTTP 4Hz: OFF';
         btn.className = 'btn ok';
       } else {
         pollFastHttp();
-        state.localHttpTimer = setInterval(pollFastHttp, 500);
-        btn.textContent = 'HTTP Rápido: ON (500ms)';
+        state.localHttpTimer = setInterval(pollFastHttp, 250);
+        btn.textContent = 'HTTP 4Hz: ON (250ms)';
         btn.className = 'btn warn';
       }
     }
@@ -496,25 +485,27 @@
       if (state.simTimer) {
         clearInterval(state.simTimer);
         state.simTimer = null;
-        btn.textContent = 'Simulador 2Hz: OFF';
+        btn.textContent = 'Simulador 4Hz: OFF';
       } else {
         let s = 0;
         const step = () => {
           s++;
-          const ldrRaw = Math.round(2100 + Math.sin(s * 0.14) * 1400 + (Math.random() - 0.5) * 80);
+          const ldrRaw = Math.round(3100 + Math.sin(s * 0.14) * 850);
           ingestObservation({
             sample_seq: s,
             temperature: 25.4 + Math.sin(s * 0.03) * 0.9,
             humidity: 55.0 - Math.sin(s * 0.03) * 2.5,
-            mq_raw: 650, mq_ratio: 1.06 + Math.cos(s * 0.08) * 0.04, mq_ppm_est: 98,
-            mq2_raw: 695, mq2_ratio: 1.11 + Math.sin(s * 0.07) * 0.05, mq2_ppm_est: 29,
-            ldr_raw: Math.max(0, Math.min(4095, ldrRaw)),
+            mq_raw: 650, mq_ratio: 1.06, mq_ppm_est: 98,
+            mq2_raw: 695, mq2_ratio: 1.11, mq2_ppm_est: 29,
+            ldr_raw: ldrRaw,
+            ldr_pct: Math.max(0, Math.min(100, ((ldrRaw - 2600) / 1380) * 100)),
+            ldr_lux_est: 320,
             servo_angle: 90, free_heap: 175200
           });
         };
         step();
-        state.simTimer = setInterval(step, 500);
-        btn.textContent = 'Simulador 2Hz: ON (250ms)';
+        state.simTimer = setInterval(step, 250);
+        btn.textContent = 'Simulador 4Hz: ON (250ms)';
       }
     }
 
@@ -597,9 +588,6 @@
         ctx.arc(cx, cy, 3, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.fillStyle = '#8ea4c8';
-      ctx.font = '11px Segoe UI';
-      ctx.fillText('Eixo X: Luminosidade LDR (%)  |  Eixo Y: Temperatura (°C)', 32, 14);
     }
 
     function drawRadar(canvasId, labels, values) {
@@ -673,10 +661,10 @@
       const minL = Math.min(...ldrArr), maxL = Math.max(...ldrArr);
 
       document.getElementById('luxLiveBar').style.width = `${cur.ldrPct.toFixed(1)}%`;
-      document.getElementById('luxLiveTxt').textContent = `${cur.ldrPct.toFixed(1)}% (~${cur.ldrLux.toFixed(0)} lx)`;
+      document.getElementById('luxLiveTxt').textContent = `${cur.ldrPct.toFixed(1)}% (ADC ${cur.ldrRaw})`;
 
       document.getElementById('kLdr').textContent = `${cur.ldrPct.toFixed(1)} %`;
-      document.getElementById('kLdrSub').textContent = `~${cur.ldrLux.toFixed(0)} lux | ${cur.ldrV.toFixed(2)} V | ${cur.ldrKohm.toFixed(1)} kΩ`;
+      document.getElementById('kLdrSub').textContent = `~${cur.ldrLux.toFixed(0)} lux | ${cur.ldrV.toFixed(2)} V | ADC: ${cur.ldrRaw}`;
       document.getElementById('kLdrDeriv').textContent = `${cur.dLdrPctSec >= 0 ? '+' : ''}${cur.dLdrPctSec.toFixed(1)} %/s`;
       document.getElementById('kLdrMinMax').textContent = `Mín: ${minL.toFixed(1)}% | Máx: ${maxL.toFixed(1)}%`;
 
@@ -685,7 +673,7 @@
       document.getElementById('kMq2').textContent = `${cur.mq2R.toFixed(3)} Rs/R0`;
       document.getElementById('kMq2Sub').textContent = `ADC: ${cur.mq2Raw} | GLP: ${cur.mq2Ppm.toFixed(0)} PPM`;
       document.getElementById('kTemp').textContent = `${cur.t.toFixed(2)} °C`;
-      document.getElementById('kTempSub').textContent = `Orvalho: ${cur.dewPoint.toFixed(1)} °C (DHT22 2.2s)`;
+      document.getElementById('kTempSub').textContent = `Orvalho: ${cur.dewPoint.toFixed(1)} °C`;
       document.getElementById('kHum').textContent = `${cur.h.toFixed(1)} %`;
       document.getElementById('kHumSub').textContent = `VPD: ${cur.vpd.toFixed(2)} kPa`;
       document.getElementById('kTiltServo').textContent = `${cur.tiltActive ? 'ALARME!' : 'ESTÁVEL'} • ${cur.servoAng}°`;
@@ -693,15 +681,14 @@
       document.getElementById('kHeap').textContent = `${Math.round(cur.freeHeap / 1024)} KB`;
       document.getElementById('kRisk').textContent = `Risco: ${cur.riskName}`;
 
-      // 8 Gráficos em Tempo Real
       drawMultiLine('cLdrLive', [
         { name: 'Luminosidade (%)', color: '#fde047', fill: 'rgba(253,224,71,0.14)', data: win.map(x => x.ldrPct), dec: 1 }
       ], [0, 100]);
 
       drawMultiLine('cLdrElec', [
         { name: 'Tensão D35 (V)', color: '#38bdf8', data: win.map(x => x.ldrV), dec: 3 },
-        { name: 'Resist. LDR (kΩ)', color: '#f97316', data: win.map(x => Math.min(100, x.ldrKohm)), dec: 2 }
-      ]);
+        { name: 'ADC D35 / 1000', color: '#f97316', data: win.map(x => x.ldrRaw / 1000), dec: 2 }
+      ], [0, 4.1]);
 
       drawMultiLine('cGasesRatio', [
         { name: 'MQ-135 Rs/R0 (D34)', color: '#10b981', data: win.map(x => x.mq135R), dec: 3 },
@@ -736,9 +723,9 @@
 
     function exportCsv() {
       if (!state.samples.length) return toast('Sem dados para exportar.');
-      const hdr = 'seq;temp_c;hum_pct;dew_point_c;mq135_ratio;mq135_ppm;mq2_ratio;mq2_ppm;ldr_adc;ldr_v;ldr_kohm;ldr_pct;ldr_lux;dldr_dt\n';
+      const hdr = 'seq;temp_c;hum_pct;dew_point_c;mq135_ratio;mq135_ppm;mq2_ratio;mq2_ppm;ldr_adc;ldr_v;ldr_pct;ldr_lux\n';
       const rows = state.samples.map(s =>
-        `${s.seq};${s.t.toFixed(2)};${s.h.toFixed(1)};${s.dewPoint.toFixed(2)};${s.mq135R.toFixed(3)};${s.mq135Ppm.toFixed(1)};${s.mq2R.toFixed(3)};${s.mq2Ppm.toFixed(1)};${s.ldrRaw};${s.ldrV.toFixed(3)};${s.ldrKohm.toFixed(2)};${s.ldrPct.toFixed(1)};${s.ldrLux.toFixed(1)};${s.dLdrPctSec.toFixed(2)}`
+        `${s.seq};${s.t.toFixed(2)};${s.h.toFixed(1)};${s.dewPoint.toFixed(2)};${s.mq135R.toFixed(3)};${s.mq135Ppm.toFixed(1)};${s.mq2R.toFixed(3)};${s.mq2Ppm.toFixed(1)};${s.ldrRaw};${s.ldrV.toFixed(3)};${s.ldrPct.toFixed(1)};${s.ldrLux.toFixed(1)}`
       ).join('\n');
       const blob = new Blob(['\uFEFF' + hdr + rows], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
