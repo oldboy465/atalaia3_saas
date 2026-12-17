@@ -275,8 +275,12 @@ async function doLogin() {
       sessionStorage.setItem('a3_admin_token', adminToken);
     }
     isAdmin = true;
+    const b = document.getElementById('authBadge');
+    if (b) { b.textContent = 'ADMIN AUTENTICADO'; b.style.color = '#10b981'; }
+    document.getElementById('btnLogin').style.display = 'none';
+    document.getElementById('btnLogout').style.display = 'inline-block';
+    document.getElementById('adminPass').style.display = 'none';
     toast('Autenticado com sucesso!');
-    checkAuth();
   } else {
     toast(j.error || 'Senha inválida');
   }

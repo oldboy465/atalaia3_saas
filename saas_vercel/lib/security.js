@@ -56,6 +56,13 @@ export function signSessionToken(role = 'admin', ttlSec = 14400) {
 }
 
 export function verifyAdminSession(req) {
+  const authHeader = req?.headers?.authorization || req?.headers?.Authorization || '';
+  if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
+    const bearerTok = authHeader.slice(7).trim();
+    if (bearerTok) {
+      req.headers.cookie = (req.headers.cookie ? req.headers.cookie + '; ' : '') + `a3_session=${bearerTok}`;
+    }
+  }
   const secret = process.env.SESSION_SECRET || 'fallback_dev_secret_change_in_prod';
   const cookieHeader = req.headers.cookie || '';
   const match = cookieHeader.match(/(?:^|;\s*)a3_session=([^;]+)/);
