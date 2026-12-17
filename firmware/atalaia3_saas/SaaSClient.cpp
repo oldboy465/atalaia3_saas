@@ -119,6 +119,7 @@ void initSaaSClient() {
 bool pushTelemetryToSaaSNow(bool urgentAlert) {
   if (WiFi.status() != WL_CONNECTED) {
     syncStats.cloudOnline = false;
+    Serial.println("[WIFI] Desconectado — envio SaaS adiado.");
     return false;
   }
 
@@ -130,6 +131,7 @@ bool pushTelemetryToSaaSNow(bool urgentAlert) {
   if (!endpoint.startsWith("http")) return false;
 
   if (endpoint.startsWith("https://") && ESP.getFreeHeap() < 34000U) {
+    Serial.printf("[ERROR] Heap insuficiente para TLS: %u bytes\n", ESP.getFreeHeap());
     return false;
   }
 
@@ -225,7 +227,16 @@ bool pushTelemetryToSaaSNow(bool urgentAlert) {
   serializeJson(doc, body);
 
   HTTPClient http;
-  http.setTimeout(3500);
+  http.setTimeout(8000);
+  Serial.printf("[COLLECT] Amostra #%lu | Up=%lus | Station=%s\n",
+                (unsigned long)currentData.sample_seq,
+                (unsigned long)currentData.uptime_sec,
+                sysCfg.stationId);
+  Serial.printf("[JSON] Payload preparado (%u bytes) | LDR raw=%ld pct=%.1f\n",
+                (unsigned int)body.length(),
+                (long)currentData.ldr_raw,
+                currentData.ldr_pct);
+  Serial.printf("[HTTPS] POST -> %s\n", endpoint.c_str());
   WiFiClientSecure secClient;
   bool begun = false;
 
@@ -252,10 +263,14 @@ bool pushTelemetryToSaaSNow(bool urgentAlert) {
   syncStats.lastHttpCode = code;
   syncStats.lastLatencyMs = (uint32_t)dt;
 
+  Serial.printf("[HTTP] Codigo=%d | Latencia=%lums\n", code, (unsigned long)dt);
   if (code == HTTP_CODE_OK || code == 201) {
     String resp = http.getString();
     http.end();
     feedSystemWatchdog();
+    Serial.printf("[INGEST] Persistido seq=%lu (HTTP %d)\n",
+                  (unsigned long)currentData.sample_seq, code);
+    Serial.println("[SYNC] Sincronizacao concluida.");
 
     syncStats.sentCount++;
     syncStats.lastSuccessMs = millis();
@@ -272,8 +287,11 @@ bool pushTelemetryToSaaSNow(bool urgentAlert) {
     }
     return true;
   } else {
+    String errBody = http.getString();
+    if (errBody.length() > 160) errBody = errBody.substring(0, 160);
     http.end();
     feedSystemWatchdog();
+    Serial.printf("[ERROR] Falha POST HTTP=%d | Detalhe=%s\n", code, errBody.c_str());
     syncStats.failCount++;
     syncStats.cloudOnline = false;
     consecutiveFails++;

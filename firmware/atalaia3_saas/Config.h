@@ -122,7 +122,7 @@
 // Placeholders SaaS Vercel (provisionar via Serial PROV_SAAS)
 #define SAAS_INGEST_URL_DEFAULT     "https://seu-projeto.vercel.app/api/ingest"
 #define SAAS_API_KEY_DEFAULT        "troque_esta_chave_dispositivo_64chars"
-#define WEB_ADMIN_PASSWORD_DEFAULT   "undertaker"
+#define WEB_ADMIN_PASSWORD_DEFAULT   "465465"
 
 enum PrivacyMode {
   PRIVACY_PUBLIC    = 0,
