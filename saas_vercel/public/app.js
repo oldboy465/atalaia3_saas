@@ -1,4 +1,5 @@
 let isAdmin = false;
+let adminToken = sessionStorage.getItem('a3_admin_token') || '';
 let lastSeries = [];
 const charts = {};
 
@@ -246,7 +247,9 @@ function updateAllCharts(rawSeries) {
 
 async function checkAuth() {
   try {
-    const r = await fetch('/api/auth', { cache: 'no-store' });
+    const hdrs = {};
+    if (adminToken) hdrs['Authorization'] = 'Bearer ' + adminToken;
+    const r = await fetch('/api/auth', { headers: hdrs, cache: 'no-store' });
     const j = await r.json();
     isAdmin = Boolean(j.authenticated);
     const b = document.getElementById('authBadge');
@@ -267,6 +270,11 @@ async function doLogin() {
   });
   const j = await r.json();
   if (j.ok) {
+    if (j.token) {
+      adminToken = j.token;
+      sessionStorage.setItem('a3_admin_token', adminToken);
+    }
+    isAdmin = true;
     toast('Autenticado com sucesso!');
     checkAuth();
   } else {
@@ -280,6 +288,9 @@ async function doLogout() {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action: 'logout' })
   });
+  adminToken = '';
+  sessionStorage.removeItem('a3_admin_token');
+  isAdmin = false;
   toast('Sessão encerrada.');
   checkAuth();
 }
@@ -289,9 +300,11 @@ async function sendCmd(payload) {
     toast('Faça login como administrador para enviar comandos ao ESP32.');
     return;
   }
+  const cmdHeaders = { 'Content-Type': 'application/json' };
+  if (adminToken) cmdHeaders['Authorization'] = 'Bearer ' + adminToken;
   const r = await fetch('/api/command', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: cmdHeaders,
     body: JSON.stringify({ station_id: 'ATALAIA-03', payload })
   });
   const j = await r.json();
