@@ -45,8 +45,8 @@ export default async function handler(req, res) {
 
     const sql = getSql();
     const inserted = await sql`
-      INSERT INTO device_commands (station_id, payload, status)
-      VALUES (${stationId}, ${JSON.stringify(payload)}::jsonb, 'PENDING')
+      INSERT INTO device_commands (station_id, action, payload, status)
+      VALUES (${stationId}, ${action}, ${JSON.stringify(payload)}::jsonb, 'PENDING')
       RETURNING id, created_at
     `;
 
