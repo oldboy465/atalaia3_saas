@@ -28,7 +28,8 @@ export default async function handler(req, res) {
   }
 
   const auth = verifyAdminSession(req);
-  if (!auth.valid) {
+  const isAuthorized = (auth === true) || Boolean(auth && auth.valid);
+  if (!isAuthorized) {
     return res.status(401).json({ ok: false, error: 'Sessao administrativa invalida ou expirada' });
   }
 
