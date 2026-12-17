@@ -21,12 +21,12 @@ description: Contexto operacional, credenciais, arquitetura, comandos de provisi
 * **Variáveis de Ambiente no Vercel (`saas_vercel`):**
   * `DEVICE_API_KEY`: `81e56f671cd2ac46a005fe890e9bb34eb0e78af0ae0e8f0007def2ae8c80cf3a`
   * `SESSION_SECRET`: `b5bf6371fc5785c3c413af50a23c3f83421be0a998d287f4498d8068ea00df80`
-  * `ADMIN_PASSWORD`: `undertaker465`
+  * `ADMIN_PASSWORD`: `465465`
   * `POSTGRES_URL`: configurada via integração Neon (`atalaia_db`)
 * **Credenciais / Padrões Locais do Firmware (`Config.h` / `SecurityManager.cpp`):**
   * `STATION_ID_DEFAULT`: `ATALAIA-03`
   * `FIRMWARE_VERSION_STR`: `6.0.0-SAAS`
-  * `WEB_ADMIN_PASSWORD_DEFAULT`: `TroqueEstaSenha@2026`
+  * `WEB_ADMIN_PASSWORD_DEFAULT`: `465465`
   * SoftAP Local: SSID `atalaia3` em `192.168.4.1` (porta `80`)
 
 ## 3. Regras Críticas de Compilação, Hardware e Fluxo

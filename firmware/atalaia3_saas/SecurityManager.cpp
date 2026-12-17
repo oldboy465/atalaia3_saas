@@ -126,13 +126,13 @@ void processSerialProvisioning() {
   } else if (line.startsWith("PROV_PASS ")) {
     String newPass = line.substring(10);
     newPass.trim();
-    if (newPass.length() >= 8 && newPass.length() < sizeof(secrets.adminPassword)) {
+    if (newPass.length() >= 6 && newPass.length() < sizeof(secrets.adminPassword)) {
       strlcpy(secrets.adminPassword, newPass.c_str(), sizeof(secrets.adminPassword));
       saveSecretsToFlash();
       revokeAllWebSessions();
       Serial.println("[SEC] Nova senha administrativa salva.");
     } else {
-      Serial.println("[SEC] ERRO: Senha deve ter entre 8 e 38 caracteres.");
+      Serial.println("[SEC] ERRO: Senha deve ter entre 6 e 38 caracteres.");
     }
   } else if (line == "PROV_RESET_DEFAULTS") {
     applyHardcodedDefaults();
@@ -155,7 +155,7 @@ void processSerialProvisioning() {
 
 bool updateAdminPassword(const String& currentPass, const String& newPass) {
   if (currentPass != String(secrets.adminPassword)) return false;
-  if (newPass.length() < 8 || newPass.length() >= sizeof(secrets.adminPassword)) return false;
+  if (newPass.length() < 6 || newPass.length() >= sizeof(secrets.adminPassword)) return false;
   strlcpy(secrets.adminPassword, newPass.c_str(), sizeof(secrets.adminPassword));
   bool ok = saveSecretsToFlash();
   if (ok) revokeAllWebSessions();
