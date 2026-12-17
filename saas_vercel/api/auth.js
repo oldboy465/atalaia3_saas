@@ -13,7 +13,8 @@ export default async function handler(req, res) {
   const ip = (req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
 
   if (req.method === 'GET') {
-    return res.status(200).json({ ok: true, authenticated: verifyAdminSession(req) });
+    const session = verifyAdminSession(req);
+    return res.status(200).json({ ok: true, authenticated: Boolean(session && session.valid) });
   }
 
   if (req.method !== 'POST') {
