@@ -1,4 +1,5 @@
 #include "Config.h"
+#include <esp_wifi.h>
 #include "AtalaiaModel.h"
 #include "Actuators.h"
 #include "Diagnostics.h"
@@ -56,6 +57,8 @@ void setup() {
   feedSystemWatchdog();
 
   initNetworkManager();
+  WiFi.setSleep(false);
+  esp_wifi_set_ps(WIFI_PS_NONE);
   feedSystemWatchdog();
 
   initLocationManager();

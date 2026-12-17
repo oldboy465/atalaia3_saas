@@ -441,7 +441,67 @@ void incrementBootCounter() {
   saveMetadata();
 }
 
+// FIFO REAL: quando LittleFS encher ou atingir o limite, remove a metade mais antiga
+static bool pruneOldestHalfFromStorage() {
+  if (!storageReady) return false;
+  uint32_t total = ringMeta.total_saved;
+  if (total < 4) {
+    return createFreshBinaryRingFile();
+  }
+
+  uint32_t keepCount = total / 2U;
+  Serial.printf("[STORAGE][FIFO] Memoria cheia (%u/%u). Apagando metade mais antiga, mantendo %u recentes...\n",
+                (unsigned int)total, (unsigned int)RING_BUFFER_SIZE, (unsigned int)keepCount);
+
+  SensorData* keepBuf = (SensorData*)malloc(sizeof(SensorData) * keepCount);
+  if (!keepBuf) {
+    // Fallback seguro se RAM estiver justa: reinicia buffer binario
+    Serial.println("[STORAGE][FIFO] RAM insuficiente para compactacao; reiniciando buffer binario.");
+    return createFreshBinaryRingFile();
+  }
+
+  int readN = readRecentSamples(keepBuf, (int)keepCount);
+  if (!createFreshBinaryRingFile()) {
+    free(keepBuf);
+    return false;
+  }
+
+  File f = LittleFS.open(FILE_BUFFER, "r+");
+  if (!f) {
+    free(keepBuf);
+    return false;
+  }
+
+  uint32_t written = 0;
+  for (int i = 0; i < readN; i++) {
+    size_t offset = sizeof(StorageHeader) + ((size_t)i * sizeof(SensorData));
+    if (!f.seek(offset) || f.write((const uint8_t*)&keepBuf[i], sizeof(SensorData)) != sizeof(SensorData)) {
+      flashWriteErrors++;
+      break;
+    }
+    if (keepBuf[i].data_quality == DATA_VALID) ringMeta.valid_count++;
+    else ringMeta.invalid_count++;
+    written++;
+  }
+  f.close();
+  free(keepBuf);
+
+  ringMeta.head_index = written % RING_BUFFER_SIZE;
+  ringMeta.total_saved = written;
+  saveMetadata();
+  Serial.printf("[STORAGE][FIFO] Compactacao concluida: %u amostras preservadas.\n", (unsigned int)written);
+  return true;
+}
+
 void flushRamBatchToFlash() {
+  if (storageReady) {
+    size_t totalB = LittleFS.totalBytes();
+    size_t usedB = LittleFS.usedBytes();
+    size_t freeB = (totalB >= usedB) ? (totalB - usedB) : 0;
+    if (freeB < 24576U || ringMeta.total_saved >= RING_BUFFER_SIZE) {
+      pruneOldestHalfFromStorage();
+    }
+  }
   if (!storageReady || ramBatchCount == 0) return;
 
   File f = LittleFS.open(FILE_BUFFER, "r+");
@@ -464,7 +524,9 @@ void flushRamBatchToFlash() {
     size_t w = f.write((const uint8_t*)&ramBatch[i], sizeof(SensorData));
     if (w != sizeof(SensorData)) {
       flashWriteErrors++;
-      break;
+      f.close();
+      pruneOldestHalfFromStorage();
+      return;
     }
 
     ringMeta.head_index = (slot + 1U) % RING_BUFFER_SIZE;

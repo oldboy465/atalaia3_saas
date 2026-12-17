@@ -1,4 +1,5 @@
 #include "NetworkManager.h"
+#include <esp_wifi.h>
 #include "Storage.h"
 #include "Diagnostics.h"
 #include "EventManager.h"
@@ -78,6 +79,7 @@ void initNetworkManager() {
   WiFi.persistent(false);
   WiFi.setAutoReconnect(true);
   WiFi.setSleep(false);
+  esp_wifi_set_ps(WIFI_PS_NONE);
 
   WiFi.mode(WIFI_AP_STA);
   WiFi.softAPConfig(AP_IP, AP_IP, AP_NETMASK);
